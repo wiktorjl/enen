@@ -114,10 +114,11 @@ python3 -m http.server 8080 --directory webapp
 
 Open <http://localhost:8080>. Use **Train** to choose a network shape, learning
 rate, and epoch count, then watch the network learn. **Pause animation** freezes
-visual updates while C training continues; **Finish without animation** finishes
-all selected epochs with larger calls into C. After the model passes the quality
-checks, use **Recognize** to draw, erase, and inspect predictions. **View nn.c**
-opens the canonical network implementation beside the experiment.
+visual updates while C training continues. **Finish without animation** finishes
+all selected epochs with larger calls into C. When training finishes, use
+**Recognize** to draw, erase, and inspect predictions. The browser saves the
+model only if it meets all three accuracy targets. **View nn.c** opens the C
+code for forward propagation and backpropagation.
 
 [Emscripten](https://emscripten.org/) is required to rebuild the browser assets:
 
@@ -167,9 +168,9 @@ Both CSV conversion and model saving use temporary files and atomic replacement
 so that a failed write preserves the previous output.
 
 The browser additionally trains on 800 generated drawing variations and checks
-160 separate drawing variations before enabling recognition. These pass through
-the same centering and normalization used for the live drawing canvas; the
-original UCI test split remains outside training.
+160 separate drawing variations after training. Both sets use the same centering
+and normalization as the live drawing canvas. The original UCI test split
+remains outside training.
 
 ### Change the experiment
 

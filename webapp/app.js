@@ -61,6 +61,7 @@ const ui = {
   drawingAccuracy: document.querySelector("#drawing-accuracy"),
   modelStatus: document.querySelector("#model-status"),
   recognitionModelStatus: document.querySelector("#recognition-model-status"),
+  recognitionDescription: document.querySelector("#recognition-description"),
   pauseAnimationButton: document.querySelector("#pause-animation-button"),
   skipAnimationButton: document.querySelector("#skip-animation-button"),
   completionActions: document.querySelector("#completion-actions"),
@@ -206,7 +207,7 @@ function resetMetrics() {
   ui.drawingAccuracy.textContent = "—";
 }
 
-function setRecognitionEnabled(enabled) {
+function setRecognitionEnabled(enabled, savingWarning = "") {
   state.modelReady = enabled;
   ui.recognitionPanel.classList.toggle("is-disabled", !enabled);
   ui.recognitionPanel.setAttribute("aria-disabled", String(!enabled));
@@ -216,17 +217,22 @@ function setRecognitionEnabled(enabled) {
   ui.clearButton.disabled = !enabled;
   ui.exampleButton.disabled = !enabled;
   updateCanvasToolCopy();
-  const text = enabled ? "Model ready" : "Train first";
+  ui.recognitionDescription.textContent = savingWarning ||
+    "The centered drawing is evaluated by the trained C model.";
+  let text = state.training ? "Training" : "Train first";
+  if (enabled) text = savingWarning ? "This tab only" : "Model ready";
   const mode = enabled ? "ready" : "neutral";
   setBadge(ui.modelStatus, text, mode);
   setBadge(ui.recognitionModelStatus, text, mode);
   state.networkVisualizationAt = 0;
+  resetPrediction();
 }
 
 function updateCanvasToolCopy() {
   if (!state.modelReady) {
-    ui.canvasMessage.textContent =
-      "Recognition unlocks after training passes its checks.";
+    ui.canvasMessage.textContent = state.training
+      ? "You can draw when training finishes."
+      : "Train a model to start drawing.";
   } else if (state.drawingTool === "erase") {
     ui.canvasMessage.textContent = state.hasInk
       ? "Drag over the digit to erase ink"
@@ -574,10 +580,50 @@ function modelShape() {
   );
 }
 
-function qualityPassed(testAccuracy, drawingMetrics) {
-  return testAccuracy >= MINIMUM_TEST_ACCURACY &&
-    drawingMetrics.accuracy >= MINIMUM_DRAWING_ACCURACY &&
-    drawingMetrics.minimumClassAccuracy >= MINIMUM_DRAWING_CLASS_ACCURACY;
+function formatAccuracy(score, minimum) {
+  const percent = score * 100;
+  // A score just below the saving target can round up to it on screen.
+  const roundsUpToTarget = score < minimum && Number(percent.toFixed(1)) >= minimum * 100;
+  return `${percent.toFixed(roundsUpToTarget ? 2 : 1)}%`;
+}
+
+async function evaluateModel() {
+  if (state.wasm._web_evaluate() !== 0) {
+    throw new Error("C evaluation failed");
+  }
+  const testAccuracy = state.wasm._web_accuracy();
+  const testLoss = state.wasm._web_loss();
+  const drawing = await evaluateDrawingChecks();
+  const metrics = {
+    testAccuracy,
+    testLoss,
+    drawingAccuracy: drawing.accuracy,
+    minimumClassAccuracy: drawing.minimumClassAccuracy,
+  };
+  if (!Object.values(metrics).every(Number.isFinite)) {
+    throw new Error("Evaluation returned invalid scores");
+  }
+
+  // A low score limits saving. The trained network can still make predictions.
+  const targets = [
+    ["Test accuracy", testAccuracy, MINIMUM_TEST_ACCURACY],
+    ["Drawing accuracy", drawing.accuracy, MINIMUM_DRAWING_ACCURACY],
+    [`Accuracy for digit ${drawing.weakestDigit}`, drawing.minimumClassAccuracy,
+      MINIMUM_DRAWING_CLASS_ACCURACY],
+  ];
+  for (const [label, score, minimum] of targets) {
+    if (score < minimum) {
+      const savingWarning = `${label} was ${formatAccuracy(score, minimum)}. Saving requires ${minimum * 100}%.`;
+      return { metrics, savingWarning };
+    }
+  }
+  return { metrics, savingWarning: "" };
+}
+
+function showMetrics(metrics) {
+  ui.testAccuracy.textContent = formatAccuracy(metrics.testAccuracy, MINIMUM_TEST_ACCURACY);
+  ui.testLoss.textContent = metrics.testLoss.toFixed(3);
+  ui.drawingAccuracy.textContent = formatAccuracy(metrics.drawingAccuracy, MINIMUM_DRAWING_ACCURACY);
 }
 
 async function persistValidatedModel(metrics) {
@@ -688,15 +734,8 @@ async function restoreStoredModel() {
     if (modelShape().join(",") !== expectedShape.join(",")) {
       throw new Error("Stored model architecture does not match its metadata");
     }
-    if (state.wasm._web_evaluate() !== 0) {
-      throw new Error("Stored model could not be evaluated");
-    }
-    const testAccuracy = state.wasm._web_accuracy();
-    const testLoss = state.wasm._web_loss();
-    const drawingMetrics = await evaluateDrawingChecks();
-    if (!qualityPassed(testAccuracy, drawingMetrics)) {
-      throw new Error("Stored model no longer passes the quality gate");
-    }
+    const { metrics, savingWarning } = await evaluateModel();
+    if (savingWarning) throw new Error(savingWarning);
 
     const architecture = `${record.config.firstHidden},${record.config.secondHidden}`;
     if (!Array.from(ui.architecture.options).some((option) => option.value === architecture)) {
@@ -710,9 +749,7 @@ async function restoreStoredModel() {
     state.configured = true;
     state.modelTrained = true;
     state.storedModelLoaded = true;
-    ui.testAccuracy.textContent = `${(testAccuracy * 100).toFixed(1)}%`;
-    ui.testLoss.textContent = testLoss.toFixed(3);
-    ui.drawingAccuracy.textContent = `${(drawingMetrics.accuracy * 100).toFixed(1)}%`;
+    showMetrics(metrics);
     ui.trainingProgress.max = record.config.epochs;
     ui.trainingProgress.value = record.config.epochs;
     ui.epochLabel.textContent = `Saved after ${record.config.epochs} epochs`;
@@ -744,7 +781,6 @@ async function initialize() {
     updateConfigurationCopy();
     switchTab("train");
     setRecognitionEnabled(false);
-    resetPrediction();
     window.__enenAppStarted = true;
 
     if (typeof createEnenModule !== "function") {
@@ -901,11 +937,9 @@ async function trainModel(event) {
   state.training = true;
   setSetupControlsDisabled(true);
   setRecognitionEnabled(false);
-  resetPrediction();
   resetTrainingPresentation(config);
   showTrainingStage(true);
   setBadge(ui.runtimeStatus, "Training in C");
-  setBadge(ui.modelStatus, "Training");
   ui.trainingAnnouncement.textContent =
     `Training started for ${config.epochs} epochs.`;
   await nextPaint();
@@ -961,38 +995,23 @@ async function trainModel(event) {
     ui.visualizationStatus.textContent = "Running the final held-out checks…";
     ui.trainingAnnouncement.textContent = "Training updates complete. Running final checks.";
     await nextPaint();
-    if (state.wasm._web_evaluate() !== 0) {
-      throw new Error("C evaluation failed");
-    }
-    const testAccuracy = state.wasm._web_accuracy();
-    const testLoss = state.wasm._web_loss();
-    const drawingMetrics = await evaluateDrawingChecks();
-
-    ui.testAccuracy.textContent = `${(testAccuracy * 100).toFixed(1)}%`;
-    ui.testLoss.textContent = testLoss.toFixed(3);
-    ui.drawingAccuracy.textContent = `${(drawingMetrics.accuracy * 100).toFixed(1)}%`;
-
-    if (!qualityPassed(testAccuracy, drawingMetrics)) {
-      throw new Error(
-        "Training completed, but this recipe did not meet the recognition quality checks. Adjust it and try again.",
-      );
-    }
-
-    await persistValidatedModel({
-      testAccuracy,
-      testLoss,
-      drawingAccuracy: drawingMetrics.accuracy,
-      minimumClassAccuracy: drawingMetrics.minimumClassAccuracy,
-      epochs: config.epochs,
-    });
-    setBadge(ui.runtimeStatus, "Model trained", "ready");
-    setRecognitionEnabled(true);
-    ui.visualizationStatus.textContent =
-      "Training passed both checks. This exact C model is ready to recognize.";
-    ui.trainingAnnouncement.textContent =
-      "Training complete. The model passed its checks and recognition is ready.";
+    const { metrics, savingWarning } = await evaluateModel();
+    showMetrics(metrics);
+    setRecognitionEnabled(true, savingWarning);
     if (state.hasInk) recognizeDrawing();
-    else resetPrediction();
+    if (savingWarning) {
+      ui.storageStatus.textContent = state.storedModelLoaded
+        ? "This tab only · previous saved model kept"
+        : "This tab only · model below saving target";
+    } else {
+      await persistValidatedModel({ ...metrics, epochs: config.epochs });
+    }
+    setBadge(ui.runtimeStatus, "Model trained", "ready");
+    const message = savingWarning
+      ? `Ready to draw. ${savingWarning}`
+      : "Training complete. All checks passed. You can draw now.";
+    ui.visualizationStatus.textContent = message;
+    ui.trainingAnnouncement.textContent = message;
     ui.completionActions.hidden = false;
   } catch (error) {
     console.error(error);
@@ -1001,6 +1020,8 @@ async function trainModel(event) {
     setBadge(ui.runtimeStatus, "Training failed", "error");
     setBadge(ui.modelStatus, "Not ready", "error");
     setBadge(ui.recognitionModelStatus, "Not ready", "error");
+    ui.canvasMessage.textContent = "Training failed. Return to Train and try again.";
+    ui.predictionConfidence.textContent = "No trained model available.";
     ui.visualizationStatus.textContent = error.message;
     ui.trainingAnnouncement.textContent = error.message;
     ui.goRecognizeButton.hidden = true;
@@ -1020,7 +1041,9 @@ async function evaluateDrawingChecks() {
   for (let index = 0; index < state.drawingChecks.length; index += 1) {
     const sample = state.drawingChecks[index];
     writeWasmInput(sample.pixels);
-    const sampleCorrect = state.wasm._web_predict() === sample.label;
+    const prediction = state.wasm._web_predict();
+    if (prediction < 0) throw new Error("C drawing evaluation failed");
+    const sampleCorrect = prediction === sample.label;
     correct += sampleCorrect;
     classCorrect[sample.label] += sampleCorrect;
     classTotal[sample.label] += 1;
@@ -1032,9 +1055,11 @@ async function evaluateDrawingChecks() {
     classCorrect,
     (count, digit) => count / classTotal[digit],
   );
+  const minimumClassAccuracy = Math.min(...classAccuracies);
   return {
     accuracy: correct / state.drawingChecks.length,
-    minimumClassAccuracy: Math.min(...classAccuracies),
+    minimumClassAccuracy,
+    weakestDigit: classAccuracies.indexOf(minimumClassAccuracy),
   };
 }
 
@@ -1106,7 +1131,7 @@ function resetPrediction() {
   ui.predictionDigit.textContent = "—";
   ui.predictionConfidence.textContent = state.modelReady
     ? "Draw a digit to begin."
-    : "Train the model first.";
+    : (state.training ? "Training in progress." : "Train the model first.");
   ui.predictionAnnouncement.textContent = "";
   document.querySelectorAll(".probability-row").forEach((row) => {
     row.classList.remove("is-winner");
@@ -1328,7 +1353,7 @@ function showConfiguration() {
   switchTab("train");
   ui.trainButton.textContent = "Train model";
   ui.trainingStatus.textContent = state.modelReady
-    ? "The trained model is active. A new validated run will replace the local saved copy."
+    ? "You can keep drawing with this model until you reset the weights or start a new run."
     : "Adjust the recipe, then train a fresh C model.";
   setSetupControlsDisabled(false);
   ui.architecture.focus();

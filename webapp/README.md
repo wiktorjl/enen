@@ -59,10 +59,10 @@ does not become a model-input offset.
 
 After training, C evaluates the untouched 1,797-row UCI test split once. The
 page also evaluates 160 separately generated alternate-path and typographic
-variations that were not used for training. Recognition remains locked unless
-the overall checks and every digit class pass their thresholds. Mouse, pen, and
-touch input then call robust C inference on the exact model instance that was
-just trained. Draw and Eraser tools update both the visible surface and its
+variations that were not used for training. Once evaluation finishes, you can
+draw with the trained model even if its accuracy falls short of a saving target.
+Mouse, pen, and touch input call robust C inference on that model.
+Draw and Eraser tools update both the visible surface and its
 padded in-memory copy, so erased strokes are also removed from the centered
 8×8 input used by C.
 
@@ -81,9 +81,12 @@ forward pass or a weight update. Pause stops visual updates without stopping C
 training, while **Finish without animation** completes every selected epoch and
 quality check using larger batches.
 
-After a run passes every quality check, the browser asks C to serialize that
-exact network and stores the bytes in IndexedDB. On later visits it loads and
-rechecks the last validated model before enabling recognition. Storage is local
+To save a run, the browser requires at least 94% accuracy on the UCI test set,
+80% on the drawing checks, and 65% for each digit in those checks. A run below
+any target stays in the current tab and leaves the previous saved model intact.
+For runs that meet all three targets, C serializes the network and the browser
+stores the bytes in IndexedDB. On later visits it loads and rechecks the last
+validated model before enabling recognition. Storage is local
 to the current browser profile and site origin—there is no account or backend
 model store, and another browser, profile, host, or port gets its own copy.
 

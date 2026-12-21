@@ -1129,6 +1129,7 @@ try {
         drawing: document.querySelector("#drawing-accuracy").textContent,
         storageStatus: document.querySelector("#storage-status").textContent,
         trainingStatus: document.querySelector("#training-status").textContent,
+        predictionPrompt: document.querySelector("#prediction-confidence").textContent,
         setupHidden: document.querySelector("#setup-view").hidden,
         stageHidden: document.querySelector("#training-stage").hidden,
         locked: document.querySelector("#recognition-panel").getAttribute("aria-disabled"),
@@ -1163,6 +1164,7 @@ try {
       restored.test === trained.test && restored.loss === trained.loss &&
       restored.drawing === trained.drawing && restored.storageStatus.includes("Saved locally") &&
       restored.trainingStatus.includes("Loaded the last validated model") &&
+      restored.predictionPrompt === "Draw a digit to begin." &&
       !restored.setupHidden && restored.stageHidden && restored.locked === "false" &&
       restored.drawingDisabled === "false" && !restored.drawToolDisabled &&
       !restored.eraserToolDisabled && restored.drawPressed === "true" &&
@@ -2068,6 +2070,59 @@ try {
   await devtools.call("Emulation.clearDeviceMetricsOverride", {}, sessionId);
   await delay(150);
 
+  // Keep the outcome deterministic across platforms with different canvas fonts.
+  // Only the reported test score is overridden. Training and inference run in C.
+  const belowTarget = await evaluate(
+    devtools,
+    sessionId,
+    `(async () => {
+      ui.trainTab.click();
+      ui.architecture.value = "24,16";
+      ui.epochs.value = "10";
+      const accuracy = state.wasm._web_accuracy;
+      state.wasm._web_accuracy = () => 0.938;
+      try {
+        const run = trainModel();
+        ui.skipAnimationButton.click();
+        ui.recognizeTab.click();
+        const lockedDuringTraining = state.training && ui.drawToolButton.disabled;
+        await run;
+        ui.drawingCanvas.scrollIntoView({ block: "center" });
+        const bounds = ui.drawingCanvas.getBoundingClientRect();
+        return {
+          lockedDuringTraining,
+          runtime: ui.runtimeStatus.textContent,
+          canDraw: state.modelReady && !ui.drawToolButton.disabled &&
+            ui.drawingCanvas.getAttribute("aria-disabled") === "false",
+          canRecognize: !ui.completionActions.hidden && !ui.goRecognizeButton.hidden,
+          warning: ui.recognitionDescription.textContent,
+          revision: (await readStoredModel())?.revision,
+          start: { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 4 },
+          end: { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height * 3 / 4 },
+        };
+      } finally {
+        state.wasm._web_accuracy = accuracy;
+      }
+    })()`,
+  );
+  check(
+    belowTarget.lockedDuringTraining && belowTarget.runtime === "Model trained" &&
+      belowTarget.canDraw && belowTarget.canRecognize &&
+      belowTarget.warning.includes("93.8%") && belowTarget.warning.includes("94%") &&
+      belowTarget.revision === storedModel.revision,
+    "A run below the saving target should allow drawing and keep the previous saved model",
+    belowTarget,
+  );
+  await dispatchPointerDrag(devtools, sessionId, belowTarget.start, belowTarget.end);
+  await waitFor(
+    devtools,
+    sessionId,
+    "state.hasInk && ui.predictionDigit.textContent",
+    (digit) => /^[0-9]$/.test(digit),
+    STARTUP_DEADLINE_MS,
+    "Prediction from a drawing after a run below the saving target",
+  );
+
   const corruption = await evaluate(
     devtools,
     sessionId,
@@ -2170,7 +2225,7 @@ try {
     `${(frameSpacing / 1000).toFixed(2)}s, UCI ${trained.test}, drawing ${trained.drawing}, ` +
     `${storedModel.storedLength} persisted bytes, reload exact, ` +
     `off-center delta ${centering.maxPixelDelta}, responsive ${responsive.length} states, ` +
-    "oversized-record fallback clean",
+    "below-target drawing preserved saved model, oversized-record fallback clean",
   );
 } finally {
   await stopBrowser(browser);
