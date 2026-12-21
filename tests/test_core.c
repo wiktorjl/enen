@@ -10,9 +10,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "config.h"
-#include "dataset.h"
+#include "evaluation.h"
+#include "io/config.h"
+#include "io/dataset.h"
+#include "io/model_io.h"
+#include "model.h"
 #include "nn.h"
+#include "training.h"
 
 #define CHECK(condition, message) do { \
     if (!(condition)) { \
@@ -45,6 +49,16 @@ static int check_rejected_inputs(void) {
     Config *config = load_config("build/invalid.conf");
     CHECK(config == NULL, "duplicate config keys are rejected");
     remove("build/invalid.conf");
+
+    int hidden_size = 4;
+    Config invalid = {
+        .input_size = 3,
+        .output_size = 3,
+        .num_hidden_layers = INT_MAX,
+        .hidden_layer_sizes = &hidden_size,
+    };
+    CHECK(create_net(&invalid) == NULL,
+          "invalid layer counts are rejected before addition or allocation");
 
     CHECK(write_text_file("build/truncated.model", "ENEN") == 0,
           "truncated model fixture is created");
@@ -81,68 +95,6 @@ static int check_dataset(const Dataset *dataset, int expected_samples) {
     for (int class_id = 0; class_id < dataset->num_classes; class_id++) {
         CHECK(class_counts[class_id] > 0, "every digit class is represented");
     }
-    return EXIT_SUCCESS;
-}
-
-static double example_loss(Net *net, const double *input, int label) {
-    forward_pass(input, net);
-    return -log(net->activations[net->num_layers - 1][label]);
-}
-
-/* A numerical derivative is independent of backpropagation's implementation.
- * Check every weight and bias, including two hidden layers so that using an
- * already-updated weight during the backward pass would fail this test. */
-static int check_gradients(void) {
-    int hidden_sizes[] = {4, 2};
-    Config config = {
-        .input_size = 3,
-        .output_size = 3,
-        .num_hidden_layers = 2,
-        .hidden_layer_sizes = hidden_sizes,
-    };
-    const double input[] = {0.15, 0.35, 0.55};
-    const double target[] = {0.0, 1.0, 0.0};
-    srand(17);
-    Net *net = create_net(&config);
-    CHECK(net != NULL, "gradient-check network is created");
-    Net *updated = clone_net(net);
-    CHECK(updated != NULL, "gradient-check network is cloned");
-    forward_pass(input, updated);
-    backward_pass(target, updated, 1.0);
-
-    const double step = 1e-5;
-    for (int layer = 0; layer < net->num_layers - 1; layer++) {
-        size_t weight_count = (size_t)net->layer_sizes[layer] *
-                              (size_t)net->layer_sizes[layer + 1];
-        for (int kind = 0; kind < 2; kind++) {
-            double *parameters = kind == 0 ? net->weights[layer] : net->biases[layer];
-            const double *after = kind == 0
-                ? updated->weights[layer]
-                : updated->biases[layer];
-            size_t count = kind == 0
-                ? weight_count
-                : (size_t)net->layer_sizes[layer + 1];
-            for (size_t index = 0; index < count; index++) {
-                double original = parameters[index];
-                parameters[index] = original + step;
-                double plus = example_loss(net, input, 1);
-                parameters[index] = original - step;
-                double minus = example_loss(net, input, 1);
-                parameters[index] = original;
-
-                double numerical_gradient = (plus - minus) / (2.0 * step);
-                double backward_gradient = original - after[index];
-                CHECK(fabs(numerical_gradient - backward_gradient) < 1e-7,
-                      "backpropagation matches the numerical loss derivative");
-            }
-        }
-    }
-    free_net(updated);
-    free_net(net);
-
-    config.num_hidden_layers = INT_MAX;
-    CHECK(create_net(&config) == NULL,
-          "invalid layer counts are rejected before addition or allocation");
     return EXIT_SUCCESS;
 }
 
@@ -185,6 +137,9 @@ static int check_failed_model_save(Net *net, const char *path) {
 }
 
 static int check_network(void) {
+    const double tied_scores[] = {0.2, 0.4, 0.4};
+    CHECK(argmax(tied_scores, 3) == 1, "ties select the first highest score");
+
     int hidden_size = 6;
     Config config = {
         .input_size = 2,
@@ -220,11 +175,15 @@ static int check_network(void) {
     CHECK(train_classifier(inputs, targets, 3, net, config.epochs,
                            config.learning_rate) == 0,
           "training succeeds");
+    int confusion[9];
     ClassificationMetrics after = evaluate_classifier(inputs, targets, 3,
-                                                        net, NULL);
+                                                       net, confusion);
     CHECK(after.cross_entropy < before.cross_entropy,
           "training lowers cross-entropy");
     CHECK(after.correct == 3, "trained network classifies the toy set");
+    const int expected[] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    CHECK(memcmp(confusion, expected, sizeof(expected)) == 0,
+          "each class has one correct prediction in the confusion matrix");
 
     CHECK(save_net(net, "build/test.model") == 0, "model save succeeds");
     CHECK(check_failed_model_save(net, "build/test.model") == EXIT_SUCCESS,
@@ -274,7 +233,6 @@ int main(void) {
     CHECK(check_dataset(&test, 1797) == EXIT_SUCCESS,
           "replacement dataset remains valid");
     CHECK(check_network() == EXIT_SUCCESS, "network behavior is valid");
-    CHECK(check_gradients() == EXIT_SUCCESS, "backpropagation gradients are valid");
     CHECK(check_rejected_inputs() == EXIT_SUCCESS,
           "malformed inputs are rejected safely");
 

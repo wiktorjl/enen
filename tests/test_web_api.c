@@ -3,8 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "nn.h"
-#include "web_api.h"
+#include "io/config.h"
+#include "io/model_io.h"
+#include "model.h"
+#include "web/web_api.h"
 
 #define CHECK(condition, message) do { \
     if (!(condition)) { \

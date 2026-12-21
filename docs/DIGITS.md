@@ -15,8 +15,8 @@ x = [x0, x1, ..., x63],  where 0 <= xi <= 1
 label in {0, 1, ..., 9}
 ```
 
-`dataset.c` converts the integer label into a one-hot target. For a sample whose
-label is 3:
+[dataset.c](../src/io/dataset.c) converts the integer label into a one-hot
+target. A sample labeled 3 gets the following vector.
 
 ```text
 y = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
@@ -32,8 +32,8 @@ The repository preserves the UCI split:
 | Training | `optdigits.tra` | `UCI_digits_train.csv` | 3,823 | Fit weights |
 | Test | `optdigits.tes` | `UCI_digits_test.csv` | 1,797 | Final evaluation only |
 
-The `gym` program creates a further deterministic validation slice from the
-training rows. It never selects hyperparameters with the test set.
+The [`gym` program](../src/cli/tune_hyperparameters.c) reserves every fifth
+training row for validation. It never selects hyperparameters with the test set.
 
 ### Input validation
 
@@ -58,7 +58,7 @@ The default configuration builds this fully connected network:
 64 inputs -> 128 sigmoid units -> 64 sigmoid units -> 10-way softmax
 ```
 
-`Net` stores:
+[nn.h](../src/nn.h) defines the network and its working memory.
 
 ```c
 typedef struct {
@@ -91,15 +91,15 @@ biases  = 128 + 64 + 10             =    202
 total                                      17,226
 ```
 
-Weights are sampled from the Xavier/Glorot uniform range
+[`create_net()`](../src/model.c) samples weights from the Xavier uniform range
 `[-sqrt(6/(fan_in+fan_out)), +sqrt(6/(fan_in+fan_out))]`. Biases start at zero.
 This keeps initial activation scales reasonable without embedding a preference
 for any digit.
 
 ## 3. Forward propagation
 
-For a hidden neuron `j`, the network calculates a weighted sum and applies the
-sigmoid function:
+For each hidden neuron `j`, [`forward_pass()`](../src/nn.c) calculates a
+weighted sum and applies the sigmoid function.
 
 ```text
 z_j = b_j + sum_i(a_i * w_ij)
@@ -162,18 +162,20 @@ delta_i = error_i * a_i * (1 - a_i)
 Only hidden and output deltas are needed. Computing a delta for the raw input
 layer would not affect any parameter and is intentionally omitted.
 
-`backward_pass()` keeps three visible steps: compute output deltas, propagate
-hidden deltas, then update weights and biases. Every hidden delta must use the
+[`backward_pass()`](../src/nn.c) computes output deltas, propagates hidden
+deltas, then updates weights and biases. Every hidden delta must use the
 same weights as the forward pass. Changing a weight before propagating through
-it would differentiate a different network. `tests/test_core.c` checks this
-chain rule independently by comparing every parameter's update against the
+it would differentiate a different network.
+[test_gradients.c](../tests/test_gradients.c) checks this chain rule
+independently by comparing every parameter's update against the
 finite difference `(loss(w + h) - loss(w - h)) / (2h)` on a small network with
 two hidden layers.
 
 ## 5. Stochastic training
 
-`train_classifier()` creates one array of sample indices, shuffles it with the
-Fisher-Yates algorithm before every epoch, and processes one sample at a time:
+[`train_classifier()`](../src/training.c) creates one array of sample indices,
+shuffles it with the Fisher-Yates algorithm before every epoch, and processes
+one sample at a time.
 
 ```text
 for each epoch:
@@ -189,7 +191,8 @@ sizes can require different values.
 
 ## 6. Evaluation
 
-`evaluate_classifier()` makes one forward pass per sample and returns:
+[`evaluate_classifier()`](../src/evaluation.c) makes one forward pass per
+sample and reports three measures.
 
 - total and correct prediction counts;
 - mean categorical cross-entropy;
@@ -220,7 +223,8 @@ The test file is loaded only to detect overlap, never to score a tuning recipe.
 
 ## 7. Model persistence
 
-Version 1 model files contain, in order:
+[model_io.c](../src/io/model_io.c) reads and writes version 1 model files in
+the following order.
 
 ```text
 32-bit magic value "ENEN"
@@ -240,15 +244,16 @@ The format is intentionally small and educational. It stores native integer and
 double representations, so it is not designed as a portable interchange format
 between architectures with different byte order or floating-point formats.
 
-Saving uses `atomic_file.c` to create a unique temporary file beside the final
-checkpoint. Only after every write and the final close succeed does a rename
-replace the checkpoint. A failed save therefore preserves the previous model;
-this is replacement safety, not a guarantee of durability across a power loss.
+Saving uses [atomic_file.c](../src/io/atomic_file.c) to create a unique
+temporary file beside the final checkpoint. Only after every write and the
+final close succeed does a rename replace the checkpoint. A failed save
+preserves the previous model. A power loss can still interrupt disk writes.
 The converter shares the same mechanism to protect earlier normalized CSVs.
 
 ## 8. Configuration
 
-`conf/digits.conf` contains:
+[config.c](../src/io/config.c) reads the experiment settings from
+[digits.conf](../conf/digits.conf).
 
 ```ini
 input_size=64

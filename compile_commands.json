@@ -1,50 +1,110 @@
 [
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/digits.c",
-    "output": "/home/user/code/enen/build/digits.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/digits.c", "-o", "build/digits.o"]
+    "directory": ".",
+    "file": "src/cli/train_digits.c",
+    "output": "build/cli/train_digits.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/train_digits.c", "-o", "build/cli/train_digits.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/accuracy.c",
-    "output": "/home/user/code/enen/build/accuracy.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/accuracy.c", "-o", "build/accuracy.o"]
+    "directory": ".",
+    "file": "src/cli/report.c",
+    "output": "build/cli/report.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/report.c", "-o", "build/cli/report.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/gym.c",
-    "output": "/home/user/code/enen/build/gym.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/gym.c", "-o", "build/gym.o"]
-  },
-  {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/nn.c",
-    "output": "/home/user/code/enen/build/nn.o",
+    "directory": ".",
+    "file": "src/nn.c",
+    "output": "build/nn.o",
     "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/nn.c", "-o", "build/nn.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/dataset.c",
-    "output": "/home/user/code/enen/build/dataset.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/dataset.c", "-o", "build/dataset.o"]
+    "directory": ".",
+    "file": "src/model.c",
+    "output": "build/model.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/model.c", "-o", "build/model.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/config.c",
-    "output": "/home/user/code/enen/build/config.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/config.c", "-o", "build/config.o"]
+    "directory": ".",
+    "file": "src/training.c",
+    "output": "build/training.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/training.c", "-o", "build/training.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/src/convert_optdigits.c",
-    "output": "/home/user/code/enen/build/convert_optdigits.o",
-    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/convert_optdigits.c", "-o", "build/convert_optdigits.o"]
+    "directory": ".",
+    "file": "src/evaluation.c",
+    "output": "build/evaluation.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/evaluation.c", "-o", "build/evaluation.o"]
   },
   {
-    "directory": "/home/user/code/enen",
-    "file": "/home/user/code/enen/tests/test_core.c",
-    "output": "/home/user/code/enen/build/test_core.o",
+    "directory": ".",
+    "file": "src/io/dataset.c",
+    "output": "build/io/dataset.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/dataset.c", "-o", "build/io/dataset.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/io/model_io.c",
+    "output": "build/io/model_io.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/model_io.c", "-o", "build/io/model_io.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/io/atomic_file.c",
+    "output": "build/io/atomic_file.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/atomic_file.c", "-o", "build/io/atomic_file.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/io/config.c",
+    "output": "build/io/config.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/config.c", "-o", "build/io/config.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/cli/measure_accuracy.c",
+    "output": "build/cli/measure_accuracy.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/measure_accuracy.c", "-o", "build/cli/measure_accuracy.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/cli/tune_hyperparameters.c",
+    "output": "build/cli/tune_hyperparameters.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/tune_hyperparameters.c", "-o", "build/cli/tune_hyperparameters.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/cli/convert_optdigits.c",
+    "output": "build/cli/convert_optdigits.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/convert_optdigits.c", "-o", "build/cli/convert_optdigits.o"]
+  },
+  {
+    "directory": ".",
+    "file": "tests/test_gradients.c",
+    "output": "build/test_gradients.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "tests/test_gradients.c", "-o", "build/test_gradients.o"]
+  },
+  {
+    "directory": ".",
+    "file": "tests/test_core.c",
+    "output": "build/test_core.o",
     "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "tests/test_core.c", "-o", "build/test_core.o"]
+  },
+  {
+    "directory": ".",
+    "file": "tests/test_web_api.c",
+    "output": "build/test_web_api.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "tests/test_web_api.c", "-o", "build/test_web_api.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/web/web_api.c",
+    "output": "build/web/web_api.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/web/web_api.c", "-o", "build/web/web_api.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/web/digit_inference.c",
+    "output": "build/web/digit_inference.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/web/digit_inference.c", "-o", "build/web/digit_inference.o"]
   }
 ]

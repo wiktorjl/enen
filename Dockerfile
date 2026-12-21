@@ -11,6 +11,7 @@ COPY src ./src
 COPY tests/test_wasm.mjs ./tests/test_wasm.mjs
 COPY datasets/optdigits.tra datasets/optdigits.tes ./datasets/
 COPY webapp/index.html webapp/styles.css webapp/app.js ./webapp/
+COPY webapp/js ./webapp/js
 RUN mkdir -p webapp/assets \
     && cp datasets/optdigits.tra webapp/assets/optdigits.tra \
     && cp datasets/optdigits.tes webapp/assets/optdigits.tes \
@@ -25,6 +26,7 @@ COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=wasm-build --chown=101:101 /src/webapp/index.html /usr/share/nginx/html/index.html
 COPY --from=wasm-build --chown=101:101 /src/webapp/styles.css /usr/share/nginx/html/styles.css
 COPY --from=wasm-build --chown=101:101 /src/webapp/app.js /usr/share/nginx/html/app.js
+COPY --from=wasm-build --chown=101:101 /src/webapp/js/ /usr/share/nginx/html/js/
 COPY --from=wasm-build --chown=101:101 /src/webapp/enen.js /usr/share/nginx/html/enen.js
 COPY --from=wasm-build --chown=101:101 /src/webapp/enen.wasm /usr/share/nginx/html/enen.wasm
 COPY --from=wasm-build --chown=101:101 /src/webapp/assets/nn.c /usr/share/nginx/html/assets/nn.c

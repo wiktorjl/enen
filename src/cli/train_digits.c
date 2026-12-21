@@ -3,9 +3,13 @@
 #include <string.h>
 #include <time.h>
 
-#include "config.h"
-#include "dataset.h"
-#include "nn.h"
+#include "evaluation.h"
+#include "io/config.h"
+#include "io/dataset.h"
+#include "io/model_io.h"
+#include "model.h"
+#include "report.h"
+#include "training.h"
 
 #define CONFIG_PATH "conf/digits.conf"
 #define MODEL_PATH "models/digits.model"
@@ -76,7 +80,7 @@ int main(int argc, char **argv) {
         free_config(config);
         return EXIT_FAILURE;
     }
-    print_net(net);
+    print_network_shape(net);
 
     Dataset training = {0};
     if (!model_path) {

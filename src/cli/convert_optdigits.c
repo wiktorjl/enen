@@ -7,7 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "atomic_file.h"
+#include "io/atomic_file.h"
 
 #define FEATURE_COUNT 64
 #define MAX_LINE_LENGTH 4096

@@ -5,9 +5,13 @@
 #include <string.h>
 #include <time.h>
 
-#include "config.h"
-#include "dataset.h"
-#include "nn.h"
+#include "evaluation.h"
+#include "io/config.h"
+#include "io/dataset.h"
+#include "io/model_io.h"
+#include "model.h"
+#include "report.h"
+#include "training.h"
 
 #define CONFIG_PATH "conf/digits.conf"
 #define NUM_ACCURACY_BINS 10
@@ -81,7 +85,7 @@ static int evaluate_saved_model(const char *model_path, const Config *config,
         free_net(net);
         return -1;
     }
-    print_net(net);
+    print_network_shape(net);
     ClassificationMetrics metrics = evaluate_classifier(
         test->inputs, test->targets, test->num_samples, net, NULL);
     printf("Accuracy: %.2f%% (%d/%d)\n",

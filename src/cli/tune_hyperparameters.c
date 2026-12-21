@@ -4,9 +4,12 @@
 #include <string.h>
 #include <time.h>
 
-#include "config.h"
-#include "dataset.h"
-#include "nn.h"
+#include "evaluation.h"
+#include "io/config.h"
+#include "io/dataset.h"
+#include "io/model_io.h"
+#include "model.h"
+#include "training.h"
 
 #define CONFIG_PATH "conf/digits.conf"
 #define VALIDATION_INTERVAL 5

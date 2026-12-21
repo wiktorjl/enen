@@ -1,5 +1,6 @@
 # enen — learning neural networks in C
-[Demo link](https://soto.wiktor.io/enen/)
+[Follow one training example](#follow-one-training-example) ·
+[Run the browser demo](https://soto.wiktor.io/enen/)
 
 An educational implementation of a fully connected neural network in plain C.
 The aim is to make the path from inputs to predictions—and from a loss back to
@@ -29,31 +30,11 @@ network monitor shows a direct forward pass of the centered input, so the two
 views illustrate different parts of the inference pipeline.
 These screenshots show the configurable `64 → 48 → 24 → 10` experiment.
 
-## What the implementation teaches
+## Follow one training example
 
-- **Representation:** layer sizes, flattened weight matrices, biases, and the
-  activation and delta buffers needed for learning.
-- **Initialization:** Xavier uniform weights and zero biases.
-- **Forward propagation:** weighted sums, sigmoid hidden layers, and a stable
-  softmax over mutually exclusive output classes.
-- **Backpropagation:** the softmax/cross-entropy derivative, the hidden-layer
-  chain rule, and why all deltas must be computed before updating weights.
-- **Optimization:** shuffled, per-sample stochastic gradient descent (SGD).
-- **Evaluation:** accuracy, mean cross-entropy, confusion matrices, and separate
-  training, validation, and test responsibilities.
-- **Persistence:** saving, validating, loading, and cloning learned parameters.
-
-Start with [the mathematical walkthrough](docs/DIGITS.md), then follow these
-parts of the source:
-
-1. [nn.h](src/nn.h) defines the network and its public operations.
-2. [nn.c](src/nn.c) implements allocation, forward propagation,
-   backpropagation, training, evaluation, and model serialization.
-3. [digits.c](src/digits.c) connects that API to a complete training experiment.
-4. [test_core.c](tests/test_core.c) checks backpropagation against numerical
-   loss derivatives, as well as learning and persistence behavior.
-
-For each training example, the essential learning step is:
+Start with [`Net` in nn.h](src/nn.h). It holds the layer sizes, weights,
+biases, activations, and deltas. Then follow these two calls from
+[training.c](src/training.c) into [nn.c](src/nn.c).
 
 ```c
 forward_pass(inputs[sample], net);
@@ -63,7 +44,8 @@ backward_pass(targets[sample], net, learning_rate);
 Hidden neurons compute `a = sigmoid(b + sum(input * weight))`. At the output,
 softmax converts logits into a class distribution. For a one-hot target,
 cross-entropy is `-log(p_true)` and its logit derivative is `p - target`.
-The code stores the negative gradient, `target - p`, so SGD uses `+=`:
+The code stores the negative gradient, `target - p`, so the stochastic
+gradient descent (SGD) update uses `+=`.
 
 ```text
 output_delta = target - probability
@@ -71,6 +53,30 @@ hidden_delta = activation * (1 - activation) * sum(weight * next_delta)
 weight += learning_rate * source_activation * destination_delta
 bias   += learning_rate * destination_delta
 ```
+
+Try [the gradient check](tests/test_gradients.c) before training on digits.
+It nudges each weight and bias up and down, then compares the change in loss
+with the derivative from backpropagation. It runs on one example with two
+hidden layers and needs no dataset.
+
+```bash
+make build/test_gradients
+./build/test_gradients
+```
+
+### Where to read next
+
+| Question | Source |
+|---|---|
+| How do weights and biases start? | [model.c](src/model.c) builds the layers with Xavier uniform weights and zero biases. |
+| Why compute every delta before changing any weights? | [nn.c](src/nn.c) needs the original weights to propagate the error to earlier layers. |
+| How does one update become a training run? | [training.c](src/training.c) shuffles the examples and takes one SGD step per example. |
+| How good are the predictions? | [evaluation.c](src/evaluation.c) counts correct predictions, computes mean cross-entropy, and fills a confusion matrix. |
+| How do the pieces fit together? | [train_digits.c](src/cli/train_digits.c) trains, evaluates, and saves a network. |
+
+The [mathematical walkthrough](docs/DIGITS.md) follows the same steps.
+[src/io](src/io) handles configuration, datasets, and saved models.
+[src/web](src/web) connects the C network to the browser demo.
 
 The C core accepts configurable input, hidden-layer, and output sizes. It uses
 sigmoid hidden layers and a multiclass softmax output; the browser facade is
@@ -146,8 +152,9 @@ The repository includes the official UCI optical-digits split in two forms:
   rows with each pixel divided by 16. Every normalized row contains 64 features
   in `[0, 1]`, followed by its integer class label, with no header.
 
-The loader validates every field and produces one-hot targets. Regenerate the
-normalized CSVs with:
+The [dataset loader](src/io/dataset.c) validates every field and produces
+one-hot targets. Use [the converter](src/cli/convert_optdigits.c) to regenerate
+the normalized CSVs.
 
 ```bash
 ./build/convert_optdigits \
@@ -166,7 +173,7 @@ original UCI test split remains outside training.
 
 ### Change the experiment
 
-All native programs read `conf/digits.conf`:
+The three classifier programs read `conf/digits.conf`.
 
 ```ini
 input_size=64
@@ -182,10 +189,11 @@ Each field is required exactly once. Hidden widths, learning rate, and epochs
 are useful starting points for experiments; keep dataset dimensions consistent
 with the network. Saved models must match the configured input and output sizes.
 
-`accuracy` repeats independently initialized training runs and summarizes their
-held-out accuracies. `gym` compares learning rates and epoch counts, reserving
-every fifth training row for validation. Candidates share an initialization
-and shuffle seed so their settings can be compared fairly.
+[`accuracy`](src/cli/measure_accuracy.c) repeats independently initialized
+training runs and summarizes their held-out accuracies.
+[`gym`](src/cli/tune_hyperparameters.c) compares learning rates and epoch
+counts, reserving every fifth training row for validation. Candidates share
+an initialization and shuffle seed so their settings can be compared fairly.
 
 ```bash
 ./build/accuracy 10

@@ -1,10 +1,22 @@
 # Browser digit recognizer
 
-This is a minimal interface around the repository's C classifier. Emscripten
-compiles `src/nn.c`, `src/dataset.c`, `src/atomic_file.c`, and `src/web_api.c`
-into `enen.wasm`.
-JavaScript loads data, normalizes canvas pixels, and updates the interface; it
-does not implement forward propagation, backpropagation, or model weights.
+The browser trains and runs the same [C network](../src/nn.c) as the native
+programs. Emscripten exports the functions in [web_api.h](../src/web/web_api.h)
+to [app.js](app.js), which connects the controls to the C model.
+
+## Follow a drawing through the code
+
+1. [drawing_input.js](js/drawing_input.js) centers a drawing and reduces it to
+   64 normalized pixels. [synthetic_digits.js](js/synthetic_digits.js) uses the
+   same conversion for generated training examples and separate drawing checks.
+2. [web_api.c](../src/web/web_api.c) runs a single forward pass for the network
+   monitor. For the prediction card, [digit_inference.c](../src/web/digit_inference.c)
+   averages the outputs for the original drawing, four shifts, and a thicker version.
+3. [network_renderer.js](js/network_renderer.js) draws the weights and
+   activations copied from the C model.
+
+[model_storage.js](js/model_storage.js) handles IndexedDB records.
+[c_highlighter.js](js/c_highlighter.js) highlights the C source viewer.
 
 ## Build
 
@@ -75,11 +87,10 @@ rechecks the last validated model before enabling recognition. Storage is local
 to the current browser profile and site origin—there is no account or backend
 model store, and another browser, profile, host, or port gets its own copy.
 
-The **View nn.c** button opens a source dialog containing only the complete
-canonical neural-network implementation, with local syntax highlighting and a
-raw-source link. The build
-keeps `webapp/assets/nn.c` byte-identical to `src/nn.c` and `make web-check`
-enforces that relationship.
+The **View nn.c** button shows the activation functions, forward propagation,
+and backpropagation with syntax highlighting and a raw-source link.
+`make web-check` verifies that `webapp/assets/nn.c` is byte-identical to
+`src/nn.c`.
 
 Run `make check` from the repository root for the native core and browser-API
 quality gates, and `make web-check` to rebuild and validate the deployable web
