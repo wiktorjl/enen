@@ -10,7 +10,7 @@
     <title>enen — image compression</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css?v=20261221.3" />
-    <link rel="stylesheet" href="inr.css?v=20261222.5" />
+    <link rel="stylesheet" href="inr.css?v=20261222.7" />
   </head>
   <body>
     <div class="app-shell">
@@ -24,7 +24,14 @@
           <span>runtime</span>
           <strong id="runtime-status">Loading Wasm</strong>
         </div>
-        <a class="header-link" href="assets/nn.c" target="_blank" rel="noreferrer">nn.c</a>
+        <button
+          id="source-button"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="source-dialog"
+        >
+          View nn.c
+        </button>
       </header>
 
       <main class="lab-layout inr-layout">
@@ -58,7 +65,7 @@
                 <div class="image-actions">
                   <input id="image-file" class="visually-hidden" type="file" accept="image/*" />
                   <label class="file-button" for="image-file">Choose your image…</label>
-                  <button id="heart-button" type="button" disabled>Use heart</button>
+                  <button id="shape-button" type="button" disabled>Use random shape</button>
                 </div>
                 <small>
                   Or paste one with Ctrl+V / ⌘V, or drop it on the page. Any size or shape is
@@ -290,7 +297,29 @@
       </main>
     </div>
 
+    <dialog id="source-dialog" aria-labelledby="source-dialog-title">
+      <div class="source-window">
+        <header class="source-titlebar">
+          <strong id="source-dialog-title">NN.C — C SOURCE</strong>
+          <form method="dialog">
+            <button id="source-close-button" type="submit" aria-label="Close source viewer">
+              Close
+            </button>
+          </form>
+        </header>
+        <div class="source-menubar" aria-hidden="true">
+          File&nbsp;&nbsp; Edit&nbsp;&nbsp; Search&nbsp;&nbsp; Run&nbsp;&nbsp; Compile&nbsp;&nbsp; Debug
+        </div>
+        <pre class="source-view" tabindex="0" aria-label="Formatted nn.c source code"><code id="source-code">Loading nn.c…</code></pre>
+        <footer class="source-footer">
+          <span id="source-status" aria-live="polite"></span>
+          <a href="assets/nn.c" target="_blank" rel="noreferrer">Open raw nn.c</a>
+        </footer>
+      </div>
+    </dialog>
     <script src="inr.js?v=20261222.4"></script>
-    <script src="js/inr_app.js?v=20261222.7"></script>
+    <script src="js/c_highlighter.js"></script>
+    <script src="js/source_viewer.js"></script>
+    <script src="js/inr_app.js?v=20261222.9"></script>
   </body>
 </html>

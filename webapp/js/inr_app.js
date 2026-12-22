@@ -73,7 +73,7 @@
     startupError: $("#startup-error"),
     imageFile: $("#image-file"),
     imageName: $("#image-name"),
-    heartButton: $("#heart-button"),
+    shapeButton: $("#shape-button"),
   };
   const knobs = [
     elements.frequencies,
@@ -91,6 +91,7 @@
   let modelBytes = null;
   let customName = null;
   let customBlob = null;
+  let shapeName = "heart";
   let trainingSeconds = 0;
 
   const format = new Intl.NumberFormat("en-US");
@@ -130,7 +131,9 @@
       : `${customName ? "your image, " : ""}${format.format(pixels)} pixels`;
     elements.target.setAttribute(
       "aria-label",
-      customName ? `Your image, ${customName}, at 32 by 32` : "Original 32 by 32 heart",
+      customName
+        ? `Your image, ${customName}, at ${side} by ${side}`
+        : `Original ${side} by ${side} ${shapeName}`,
     );
   }
 
@@ -621,7 +624,7 @@
       control.disabled = value;
     }
     elements.train.disabled = value;
-    elements.heartButton.disabled = value || !customName;
+    elements.shapeButton.disabled = value;
     elements.skip.disabled = !value;
     elements.train.textContent = wasm._inr_web_epoch() > 0 && !value ? "Compress again" : "Compress image";
   }
@@ -720,7 +723,7 @@
   function download() {
     if (!modelBytes) return;
     const name =
-      `${customName ? "image" : "heart"}-${side}px-${elements.frequencies.value}f-` +
+      `${customName ? "image" : shapeName}-${side}px-${elements.frequencies.value}f-` +
       `${elements.hidden1.value}x${elements.hidden2.value}-${bits()}bit` +
       `${elements.missing.checked ? "-missing" : ""}.model`;
     const url = URL.createObjectURL(new Blob([modelBytes], { type: "application/octet-stream" }));
@@ -781,7 +784,94 @@
     return canvas;
   }
 
-  async function useImage(blob, name) {
+  /* Built-in pictures in a 100×100 box on black. The heart comes from the C
+   * code, the same one the terminal demo trains. The others are deliberately
+   * busier: fine detail, many edges and several gray levels. They are drawn
+   * here and scaled like an uploaded image. */
+  const around = (count, draw) =>
+    Array.from({ length: count }, (_, index) => draw((index * 360) / count, index)).join("");
+  const polar = (radius, turn) =>
+    `${(50 + radius * Math.cos(turn)).toFixed(1)},${(50 + radius * Math.sin(turn)).toFixed(1)}`;
+
+  const SHAPES = {
+    heart: null,
+    spiral: `<polyline fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" points="${Array.from(
+      { length: 241 },
+      (_, step) => polar(3 + (step / 240) * 43, (step / 240) * 6.5 * Math.PI),
+    ).join(" ")}"/>`,
+    gear:
+      around(9, (angle) =>
+        `<rect x="44" y="3" width="12" height="18" fill="#ddd" transform="rotate(${angle} 50 50)"/>`) +
+      '<circle cx="50" cy="50" r="35" fill="#ddd"/><circle cx="50" cy="50" r="23" fill="#000"/>' +
+      around(3, (angle) =>
+        `<rect x="46" y="26" width="8" height="24" fill="#888" transform="rotate(${angle} 50 50)"/>`) +
+      '<circle cx="50" cy="50" r="10" fill="#fff"/><circle cx="50" cy="50" r="4" fill="#000"/>',
+    flower:
+      '<rect x="46" y="55" width="8" height="45" fill="#666"/>' +
+      '<ellipse cx="30" cy="84" rx="18" ry="7" fill="#999" transform="rotate(30 30 84)"/>' +
+      '<ellipse cx="70" cy="80" rx="18" ry="7" fill="#999" transform="rotate(-30 70 80)"/>' +
+      around(8, (angle, petal) =>
+        `<ellipse cx="50" cy="19" rx="8" ry="17" fill="${petal % 2 ? "#aaa" : "#fff"}" transform="rotate(${angle} 50 40)"/>`) +
+      '<circle cx="50" cy="40" r="13" fill="#444"/><circle cx="50" cy="40" r="6" fill="#ccc"/>',
+    landscape:
+      '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#222"/><stop offset="1" stop-color="#999"/></linearGradient></defs>' +
+      '<rect width="100" height="66" fill="url(#sky)"/>' +
+      '<circle cx="76" cy="20" r="11" fill="#fff"/>' +
+      '<polygon points="0,66 30,20 60,66" fill="#555"/><polygon points="30,20 20,36 27,33 32,39 41,37" fill="#eee"/>' +
+      '<polygon points="34,66 68,34 100,66" fill="#333"/><polygon points="68,34 58,44 66,42 71,47 79,45" fill="#ddd"/>' +
+      '<rect y="66" width="100" height="34" fill="#444"/>' +
+      '<path d="M58 72H94M66 82H86M71 92H81M6 78H38M20 90H52" stroke="#ccc" stroke-width="4"/>',
+    sailboat:
+      '<rect width="100" height="68" fill="#555"/><circle cx="18" cy="20" r="11" fill="#eee"/>' +
+      '<rect x="49" y="8" width="4" height="62" fill="#ccc"/>' +
+      '<polygon points="46,12 46,62 14,62" fill="#fff"/><polygon points="57,20 57,62 86,62" fill="#bbb"/>' +
+      '<polygon points="10,68 92,68 76,82 26,82" fill="#111"/>' +
+      '<path d="M0 88Q8 80 17 88T34 88T51 88T68 88T85 88T102 88M0 97Q8 91 17 97T34 97T51 97T68 97T85 97T102 97" fill="none" stroke="#ddd" stroke-width="4"/>',
+    cat:
+      '<polygon points="12,8 44,28 14,52" fill="#aaa"/><polygon points="88,8 56,28 86,52" fill="#aaa"/>' +
+      '<polygon points="18,18 33,29 19,40" fill="#444"/><polygon points="82,18 67,29 81,40" fill="#444"/>' +
+      '<ellipse cx="50" cy="59" rx="38" ry="34" fill="#aaa"/>' +
+      '<ellipse cx="34" cy="50" rx="10" ry="8" fill="#fff"/><ellipse cx="66" cy="50" rx="10" ry="8" fill="#fff"/>' +
+      '<ellipse cx="34" cy="50" rx="3" ry="8" fill="#000"/><ellipse cx="66" cy="50" rx="3" ry="8" fill="#000"/>' +
+      '<polygon points="43,63 57,63 50,71" fill="#222"/>' +
+      '<path d="M50 71Q45 82 36 76M50 71Q55 82 64 76" fill="none" stroke="#222" stroke-width="3.5"/>' +
+      '<path d="M30 68L3 62M30 74L5 82M70 68L97 62M70 74L95 82" stroke="#fff" stroke-width="3"/>',
+    snowflake:
+      around(6, (angle) =>
+        `<path d="M50 50V5M50 34L37 23M50 34L63 23M50 19L42 11M50 19L58 11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" transform="rotate(${angle} 50 50)"/>`) +
+      '<circle cx="50" cy="50" r="9" fill="#999"/>',
+    butterfly: [1, -1].map((mirror) =>
+      `<g transform="translate(50 0) scale(${mirror} 1)">` +
+      '<path d="M3 45C10 8 46 2 47 22C48 44 30 52 3 50Z" fill="#ddd"/>' +
+      '<path d="M3 52C34 50 46 66 36 82C26 98 8 82 3 60Z" fill="#999"/>' +
+      '<circle cx="31" cy="25" r="9" fill="#333"/><circle cx="31" cy="25" r="4" fill="#fff"/>' +
+      '<circle cx="24" cy="70" r="7" fill="#222"/>' +
+      '<path d="M2 28Q8 12 18 6" fill="none" stroke="#fff" stroke-width="3"/></g>').join("") +
+      '<ellipse cx="50" cy="52" rx="5" ry="30" fill="#777"/><circle cx="50" cy="24" r="6" fill="#777"/>',
+    sunburst:
+      around(12, (_, ray) =>
+        `<polygon points="50,50 ${polar(75, (ray * Math.PI) / 6)} ${polar(75, ((ray + 0.5) * Math.PI) / 6)}" fill="#ccc"/>`) +
+      '<circle cx="50" cy="50" r="23" fill="#000"/><circle cx="50" cy="50" r="17" fill="#fff"/>' +
+      '<circle cx="50" cy="50" r="9" fill="#555"/>',
+  };
+
+  /* Any shape but the one showing, so every click changes the picture. */
+  function useRandomShape() {
+    if (running) return;
+    const choices = Object.keys(SHAPES).filter((name) => customName || name !== shapeName);
+    const name = choices[Math.floor(Math.random() * choices.length)];
+    if (SHAPES[name] === null) {
+      useHeart();
+      return;
+    }
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">' +
+      `<rect width="100" height="100" fill="#000"/>${SHAPES[name]}</svg>`;
+    useImage(new Blob([svg], { type: "image/svg+xml" }), name, true);
+  }
+
+  async function useImage(blob, name, isShape = false) {
     if (!blob) return;
     if (running) {
       setStatus("Wait for training to finish, then add the image again.");
@@ -802,12 +892,18 @@
     if (running) return;
     brightness.forEach((value, index) => wasm._inr_web_set_custom_pixel(index, value));
     wasm._inr_web_use_custom_image(1);
-    customName = name;
+    customName = isShape ? null : name;
+    shapeName = isShape ? name : null;
     customBlob = blob;
-    elements.imageName.textContent = name;
+    elements.imageName.textContent = isShape ? `Built-in ${name}` : name;
+    elements.imageFile.value = "";
     startModel();
     setRunning(false);
-    setStatus(`Loaded ${name}, scaled to ${side}×${side} grayscale. Compress the image to train.`);
+    setStatus(
+      isShape
+        ? `Drew a ${name}. Compress the image to train.`
+        : `Loaded ${name}, scaled to ${side}×${side} grayscale. Compress the image to train.`,
+    );
   }
 
   /* Ctrl+V / Cmd+V anywhere on the page. Copying an image in a browser or an
@@ -829,11 +925,12 @@
     wasm._inr_web_use_custom_image(0);
     customName = null;
     customBlob = null;
+    shapeName = "heart";
     elements.imageName.textContent = "Built-in heart";
     elements.imageFile.value = "";
     startModel();
     setRunning(false);
-    setStatus("Back to the built-in heart. Compress the image to train.");
+    setStatus("Drew the heart. Compress the image to train.");
   }
 
   /* A new size rescales your picture and starts from that size's first preset. */
@@ -945,7 +1042,7 @@
       const [file] = elements.imageFile.files;
       useImage(file, file?.name);
     });
-    elements.heartButton.addEventListener("click", useHeart);
+    elements.shapeButton.addEventListener("click", useRandomShape);
     document.addEventListener("paste", pastedImage);
     document.addEventListener("dragover", (event) => {
       if (event.dataTransfer?.types.includes("Files")) event.preventDefault();

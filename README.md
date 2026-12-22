@@ -155,10 +155,12 @@ laboratory links to as **Image**. [inr_image.c](src/inr_image.c) holds the
 heart, the input encoding and the training step for both front ends, and
 [inr_api.c](src/web/inr_api.c) compiles it into a separate `inr.wasm`. The page
 animates training, plots the error against the epoch as it falls, records the
-four checkpoints, and shows the saved file as a hex dump. You can choose, paste
-or drop your own picture instead of the heart; the browser scales it to fit
-32×32 or 64×64 grayscale on black, and the image never leaves the page. Emscripten's `rand`
-differs from glibc's, so browser weights and held-out pixels differ from the
+four checkpoints, and shows the saved file as a hex dump. **Use random shape**
+swaps the heart for a busier built-in picture (a spiral, gear, cat, snowflake,
+sunburst and others) that 59 parameters cannot reproduce, and you can choose, paste or drop your own picture instead; the
+browser scales it to fit 32×32 or 64×64 grayscale on black, and the image never
+leaves the page. Its **View nn.c** button opens the same source viewer as the
+digits page. Emscripten's `rand` differs from glibc's, so browser weights and held-out pixels differ from the
 terminal run.
 
 The page also lets you change the network and how its file is stored:

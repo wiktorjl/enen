@@ -1,10 +1,5 @@
 /* Image compression page. Builds on styles.css. */
 
-.header-link {
-  color: var(--ink);
-  font: 0.75rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
-}
-
 .inr-layout .tab-panel {
   padding: 1rem;
 }
@@ -449,17 +444,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .page-links a {
-    padding-inline: 0.3rem;
-  }
-
   .checkpoints {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 390px) {
-  .header-link {
-    display: none;
   }
 }
