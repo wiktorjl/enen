@@ -132,7 +132,7 @@
   color: var(--muted);
 }
 
-.toggle span {
+.toggle > span {
   display: grid;
   gap: 0.15rem;
 }

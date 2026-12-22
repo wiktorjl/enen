@@ -1,6 +1,7 @@
 # enen — learning neural networks in C
 [Follow one training example](#follow-one-training-example) ·
 [Compress an image in the terminal](#compress-an-image-in-the-terminal) ·
+[Compress an image in the browser](#compress-an-image-in-the-browser) ·
 [Run the browser demo](https://soto.wiktor.io/enen/)
 
 An educational implementation of a fully connected neural network in plain C.
@@ -29,6 +30,19 @@ The prediction card averages C predictions over nearby input variations. The
 network monitor shows a direct forward pass of the centered input, so the two
 views illustrate different parts of the inference pipeline.
 These screenshots show the configurable `64 → 48 → 24 → 10` experiment.
+
+**Image compression:** the **Image** mode fits a small network to one grayscale
+picture, so that the saved weights are the compressed file. Here a
+`14 → 16 → 12 → 1` network stores a 1,024-byte picture in 513 bytes, shown as
+original, trained network, and saved file.
+
+![The image compression page: a 32 by 32 cat shown as original, as decoded by the trained network, and as decoded from the 513-byte saved file, with the error curve below](docs/screenshots/image-compression.png)
+
+The error curve starts high and ends in a long tail. It also marks the error of
+the saved file: with 4-bit weights, rounding pushes it far above the trained
+network's.
+
+![Error against epoch on a log scale, with the 4-bit saved file marked well above the end of the curve](docs/screenshots/image-error-curve.png)
 
 ## Follow one training example
 
@@ -150,17 +164,22 @@ Each run prints its own model path. The decoder selects the input features
 from the saved layer sizes. The demo fixes the random seed, though results
 can vary across C libraries.
 
-The same experiment runs in the browser at `webapp/inr.html`, which the
-laboratory links to as **Image**. [inr_image.c](src/inr_image.c) holds the
-heart, the input encoding and the training step for both front ends, and
-[inr_api.c](src/web/inr_api.c) compiles it into a separate `inr.wasm`. The page
-animates training, plots the error against the epoch as it falls, records the
-four checkpoints, and shows the saved file as a hex dump. **Use random shape**
-swaps the heart for a busier built-in picture (a spiral, gear, cat, snowflake,
-sunburst and others) that 59 parameters cannot reproduce, and you can choose, paste or drop your own picture instead; the
-browser scales it to fit 32×32 or 64×64 grayscale on black, and the image never
-leaves the page. Its **View nn.c** button opens the same source viewer as the
-digits page. Emscripten's `rand` differs from glibc's, so browser weights and held-out pixels differ from the
+### Compress an image in the browser
+
+Serve the page as described under [Browser laboratory](#browser-laboratory),
+then open <http://localhost:8080/inr.html>, or follow **Image** in the header.
+[inr_image.c](src/inr_image.c) holds the heart, the input encoding and the
+training step for both front ends, and [inr_api.c](src/web/inr_api.c) compiles
+it into a separate `inr.wasm`.
+
+The page animates training, plots the error against the epoch as it falls,
+records the four checkpoints, and shows the saved file as a hex dump. **Use
+random shape** swaps the heart for a busier built-in picture (a spiral, gear,
+cat, snowflake, sunburst and others) that 59 parameters cannot reproduce. You
+can also choose, paste or drop your own picture. The browser scales it to fit
+32×32 or 64×64 grayscale on black, and the image never leaves the page. **View
+nn.c** opens the same source viewer as the digits page. Emscripten's `rand`
+differs from glibc's, so browser weights and held-out pixels differ from the
 terminal run.
 
 The page also lets you change the network and how its file is stored:
