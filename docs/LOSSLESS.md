@@ -4,8 +4,8 @@ This document follows `enen_gate`, which compresses an image so that every pixel
 can be restored. The [main README](../README.md#compress-without-losing-a-pixel)
 shows how to run it. Sections 1 to 3 describe the ENL1 file format completely
 enough to write another decoder. Section 4 covers how the encoder finds a small
-file. Section 5 compares the files with other formats, and section 6 shows whether
-the network earns its place.
+file. Section 5 compares the files with other formats, section 6 shows whether the
+network earns its place, and section 7 lists what to try next.
 
 The [image demo](../README.md#compress-an-image-in-the-terminal) asks a network to
 remember a whole picture, and gets back something close to it. Here the network
@@ -185,18 +185,19 @@ added up over all images:
 | JPEG-LS | 5,410,741 | 66,349 | 48,190 |
 | WebP | 5,326,924 | 65,284 | 47,074 |
 | **ENL1** | **5,297,971** | **63,769** | **49,292** |
-| JPEG XL | 5,196,522 | 63,116 | 45,075 |
+| JPEG XL | 5,163,941 | 63,116 | 45,075 |
 
-PNG was optimized with every filter and Zopfli, and WebP and JPEG XL ran at high
-effort. Every file was decoded and compared with the original.
+PNG was optimized with every filter and Zopfli. WebP ran at its highest effort, and
+JPEG XL at effort 7, 9 or 10, whichever gave the smallest file. Every file was
+decoded and compared with the original.
 
 ENL1 does well for something this simple, within two limits:
 
 - **It suits small images.** It spends 10 to 21 bytes before the payload, while PNG
   needs 57, and the other formats gain more from a larger image. For the complete
   768×512 photographs, PNG takes 5,449,694 bytes, JPEG-LS 5,117,811, WebP 5,087,046
-  and JPEG XL 4,891,099. Against those, ENL1 in tiles is 3% smaller than PNG and 4
-  to 8% larger than the other three.
+  and JPEG XL 4,872,855. Against those, ENL1 in tiles is 3% smaller than PNG and 4
+  to 9% larger than the other three.
 - **It has no short code for flat areas.** A Rice code takes at least one bit per
   pixel, even in a black bar. That is why PNG is smaller in the last column.
 
@@ -237,6 +238,24 @@ network sees. Even so, one threshold describes a straight boundary for less, and
 the neighbors usually notice a boundary by themselves. Only on the circle does the
 network pay for its weights, with two bytes to spare. Over seeds 1 to 16 of the
 circle, the hybrid mode takes 27,576 bytes instead of 27,753, a saving of 0.64%.
+
+## 7. What to try next
+
+1. **A short code for flat areas.** Every pixel has a code of its own, so a run of
+   100 exact predictions costs at least 100 bits. A single code for the whole run
+   would help where ENL1 does worst. On the photographs with black bars, 16 of the
+   24 files fall back to zlib on residuals, and PNG is smaller overall. This needs
+   a new mode, so files in the current ones stay readable. It also needs its own
+   search, because the table of costs per pixel and the bound in section 4 do not
+   cover a code for several pixels.
+2. **Other ways to choose between two rules.** Give a small decision tree, or a
+   coarse map of the image, the same nine bytes. Or show the network more than the
+   position, such as how clearly the neighbors voted.
+3. **The image demo's network as a predictor.** Predict pixels from what it
+   remembers of the picture, and count the whole model in the file size.
+4. **Other kinds of images.** Section 5 only covers photographs. Icons, diagrams,
+   textures and noisy images have not been compared with other formats, and
+   neither has the speed.
 
 ## Sources
 
