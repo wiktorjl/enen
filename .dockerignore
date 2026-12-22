@@ -11,6 +11,8 @@ datasets/UCI_digits_train.csv
 datasets/UCI_digits_test.csv
 webapp/enen.js
 webapp/enen.wasm
+webapp/inr.js
+webapp/inr.wasm
 webapp/assets/nn.c
 webapp/assets/optdigits.tra
 webapp/assets/optdigits.tes

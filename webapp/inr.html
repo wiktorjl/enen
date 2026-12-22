@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Compress a 32 by 32 image into a 59-parameter C neural network running in WebAssembly, then decode it pixel by pixel."
+    />
+    <title>enen — image compression</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css?v=20261221.3" />
+    <link rel="stylesheet" href="inr.css?v=20261222.5" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="lab-header">
+        <a class="brand" href="index.html" aria-label="enen neural network laboratory">enen</a>
+        <nav class="page-links" aria-label="Demos">
+          <a href="index.html">Digits</a>
+          <a href="inr.html" aria-current="page">Image</a>
+        </nav>
+        <div class="runtime-readout">
+          <span>runtime</span>
+          <strong id="runtime-status">Loading Wasm</strong>
+        </div>
+        <a class="header-link" href="assets/nn.c" target="_blank" rel="noreferrer">nn.c</a>
+      </header>
+
+      <main class="lab-layout inr-layout">
+        <section class="control-panel" aria-labelledby="inr-title">
+          <div class="tab-panel">
+            <header class="panel-heading">
+              <p class="section-code">IMAGE / COMPRESSION</p>
+              <h1 id="inr-title">Compress an image into a network</h1>
+              <p>
+                Treat a small grayscale image as a lookup table from a pixel's
+                <code>(x, y)</code> to its brightness. A network with fewer weights than the
+                image has pixels learns that table, and its weights become the file.
+              </p>
+            </header>
+
+            <form id="inr-options" class="options-form">
+              <fieldset class="image-source">
+                <legend>Image</legend>
+                <p class="image-name"><strong id="image-name">Built-in heart</strong></p>
+                <div class="field-group">
+                  <label for="size">Size</label>
+                  <select id="size" aria-describedby="size-help">
+                    <option value="32" selected>32×32 · 1,024 pixels</option>
+                    <option value="64">64×64 · 4,096 pixels</option>
+                  </select>
+                  <small id="size-help">
+                    64×64 shows more detail but trains about 4× slower per epoch, and needs a
+                    bigger network.
+                  </small>
+                </div>
+                <div class="image-actions">
+                  <input id="image-file" class="visually-hidden" type="file" accept="image/*" />
+                  <label class="file-button" for="image-file">Choose your image…</label>
+                  <button id="heart-button" type="button" disabled>Use heart</button>
+                </div>
+                <small>
+                  Or paste one with Ctrl+V / ⌘V, or drop it on the page. Any size or shape is
+                  scaled to fit the chosen size in grayscale, in this browser; nothing is
+                  uploaded. Detailed photos need more parameters than the 59 the heart gets by.
+                </small>
+              </fieldset>
+
+              <fieldset class="network-options">
+                <legend>Network and file</legend>
+                <div class="presets field-wide" role="group" aria-labelledby="presets-label"
+                  data-side="32">
+                  <span id="presets-label">Presets</span>
+                  <button type="button" data-preset="1,4,5,64,3000">59 params · 64-bit</button>
+                  <button type="button" data-preset="3,16,12,8,3000">457 params · 8-bit</button>
+                  <button type="button" data-preset="3,24,20,4,3000">881 params · 4-bit</button>
+                  <button type="button" data-preset="4,32,32,64,3000">1,697 params · 64-bit</button>
+                </div>
+                <div class="presets field-wide" role="group" aria-labelledby="presets-label-64"
+                  data-side="64" hidden>
+                  <span id="presets-label-64">Presets</span>
+                  <button type="button" data-preset="2,11,10,64,1000">252 params · 64-bit</button>
+                  <button type="button" data-preset="5,36,28,8,1000">1,893 params · 8-bit</button>
+                  <button type="button" data-preset="4,48,48,4,1000">3,313 params · 4-bit</button>
+                  <button type="button" data-preset="5,48,48,64,1000">3,505 params · 64-bit</button>
+                </div>
+
+                <div class="field-group">
+                  <label for="frequencies">
+                    Positional encoding <output id="frequencies-value" for="frequencies">1</output>
+                  </label>
+                  <input id="frequencies" type="range" min="0" max="5" step="1" value="1"
+                    aria-describedby="frequencies-help" />
+                  <small id="frequencies-help">
+                    Frequencies added to x and y: sin and cos at 2π, 4π, 8π, 16π, 32π. 0 feeds the
+                    raw coordinates.
+                  </small>
+                </div>
+
+                <div class="field-group">
+                  <label for="precision">Weight precision in the file</label>
+                  <select id="precision" aria-describedby="precision-help">
+                    <option value="64" selected>64-bit doubles · exact</option>
+                    <option value="32">32-bit floats</option>
+                    <option value="16">16-bit integers</option>
+                    <option value="12">12-bit integers</option>
+                    <option value="8">8-bit integers</option>
+                    <option value="6">6-bit integers</option>
+                    <option value="4">4-bit integers</option>
+                    <option value="3">3-bit integers</option>
+                    <option value="2">2-bit integers</option>
+                  </select>
+                  <small id="precision-help">
+                    Training always uses doubles. This only sets how the weights are written; you
+                    can change it after training.
+                  </small>
+                </div>
+
+                <div class="field-group">
+                  <label for="hidden1">
+                    Hidden layer 1 <output id="hidden1-value" for="hidden1">4</output>
+                  </label>
+                  <input id="hidden1" type="range" min="1" max="48" step="1" value="4" />
+                </div>
+
+                <div class="field-group">
+                  <label for="hidden2">
+                    Hidden layer 2 <output id="hidden2-value" for="hidden2">5</output>
+                  </label>
+                  <input id="hidden2" type="range" min="1" max="48" step="1" value="5" />
+                </div>
+
+                <div class="field-group">
+                  <label for="epochs">Epochs</label>
+                  <select id="epochs">
+                    <option value="1000">1,000</option>
+                    <option value="3000" selected>3,000</option>
+                    <option value="10000">10,000</option>
+                  </select>
+                </div>
+
+                <label class="toggle" for="missing">
+                  <input id="missing" name="missing" type="checkbox" />
+                  <span>
+                    <strong>Drop 30% of the pixels</strong>
+                    <small>
+                      Train on <span id="missing-train">717</span> pixels, then ask for the
+                      <span id="missing-hidden">307</span> it never saw.
+                    </small>
+                  </span>
+                </label>
+
+                <p id="budget" class="budget field-wide" aria-live="polite"></p>
+              </fieldset>
+
+              <p class="method-note">
+                Network <strong id="shape">6 → 4 → 5 → 1</strong>. Sigmoid neurons, squared error,
+                SGD. Training and decoding run in the C code compiled to WebAssembly.
+              </p>
+
+              <p id="startup-error" class="startup-error" role="alert" hidden></p>
+              <noscript>
+                <p class="startup-error" role="alert">
+                  JavaScript is required to load the C / WebAssembly model.
+                </p>
+              </noscript>
+
+              <div class="setup-actions">
+                <button id="skip-button" type="button" disabled>Finish without animation</button>
+                <button id="train-button" class="primary-button" type="submit" disabled>
+                  Loading…
+                </button>
+              </div>
+            </form>
+
+            <div class="training-readout">
+              <div class="progress-copy">
+                <strong id="status" aria-live="polite">Loading the C runtime…</strong>
+                <span id="epoch-label">Epoch 0 / 3,000</span>
+              </div>
+              <progress id="progress" max="3000" value="0" aria-labelledby="status epoch-label">
+                0 of 3,000 epochs
+              </progress>
+            </div>
+
+            <dl class="metrics inr-metrics">
+              <div>
+                <dt>Raw image</dt>
+                <dd><span id="pixel-count">1,024</span> <small>bytes</small></dd>
+              </div>
+              <div>
+                <dt>Weights + biases</dt>
+                <dd id="parameter-count">59</dd>
+              </div>
+              <div>
+                <dt>Model file</dt>
+                <dd><span id="model-bytes">500</span> <small>bytes</small></dd>
+              </div>
+              <div>
+                <dt>Compression</dt>
+                <dd id="ratio">2.05 : 1</dd>
+              </div>
+              <div>
+                <dt>MSE, all pixels</dt>
+                <dd><span id="mse">—</span> <small id="mse-note"></small></dd>
+              </div>
+              <div>
+                <dt>MSE, unseen pixels</dt>
+                <dd id="held-out-mse">—</dd>
+              </div>
+            </dl>
+            <p class="method-note">
+              After training, every number here comes from the network loaded back out of the
+              saved file. The raw image stores one byte per pixel. Neither size includes the
+              decoder.
+            </p>
+          </div>
+        </section>
+
+        <aside class="network-panel inr-panel" aria-labelledby="images-title">
+          <header class="network-panel-header">
+            <div>
+              <p class="section-code">LIVE MODEL</p>
+              <h2 id="images-title">Original, trained, saved</h2>
+            </div>
+            <span id="network-status">Waiting for C runtime</span>
+          </header>
+
+          <div class="image-trio">
+            <figure>
+              <canvas id="target-canvas" class="pixel-canvas" width="32" height="32" role="img"
+                aria-label="Original 32 by 32 heart"></canvas>
+              <figcaption><strong>Original</strong><span id="target-caption">1,024 pixels</span></figcaption>
+            </figure>
+            <figure>
+              <canvas id="output-canvas" class="pixel-canvas" width="32" height="32" role="img"
+                aria-label="Image decoded by the trained network in memory"></canvas>
+              <figcaption><strong>Trained network</strong><span id="output-caption">in memory, 64-bit doubles</span></figcaption>
+            </figure>
+            <figure>
+              <canvas id="file-canvas" class="pixel-canvas" width="32" height="32" role="img"
+                aria-label="Image decoded from the saved file"></canvas>
+              <figcaption><strong>Saved file</strong><span id="file-caption">written when training ends</span></figcaption>
+            </figure>
+          </div>
+          <p class="section-note image-note">
+            The file stores the trained weights at the precision you choose. At low precision,
+            rounding can make the saved file decode worse than the network that was trained.
+          </p>
+          <p id="probe" class="probe">Point at any image to query one key.</p>
+
+          <section class="inr-section" aria-labelledby="curve-title">
+            <div class="curve-heading">
+              <h3 id="curve-title">Error during training</h3>
+              <label class="curve-scale" for="log-scale">
+                <input id="log-scale" type="checkbox" /> Log scale
+              </label>
+            </div>
+            <p class="section-note">
+              Mean squared error of the trained network as the epochs go by. It falls fast at
+              first, then ever more slowly: the long tail.
+            </p>
+            <ul id="curve-legend" class="curve-legend" aria-label="Legend"></ul>
+            <div class="curve-plot">
+              <svg id="curve" class="curve" role="img" tabindex="0" aria-describedby="curve-summary"
+                aria-label="Error during training"></svg>
+              <div id="curve-tooltip" class="curve-tooltip" hidden></div>
+            </div>
+            <p id="curve-summary" class="visually-hidden" aria-live="polite"></p>
+          </section>
+
+          <section class="inr-section" aria-labelledby="checkpoints-title">
+            <h3 id="checkpoints-title">Checkpoints</h3>
+            <p class="section-note">
+              The full-precision network during training, before it is written to the file.
+            </p>
+            <div id="checkpoints" class="checkpoints"></div>
+          </section>
+
+          <section class="inr-section" aria-labelledby="file-title">
+            <div class="file-heading">
+              <h3 id="file-title">The saved file</h3>
+              <button id="download-button" type="button" disabled>Download</button>
+            </div>
+            <pre id="hex-dump" class="hex-dump" tabindex="0" aria-label="Model file bytes">Train the network to write its file.</pre>
+            <p id="verify-status" class="method-note"></p>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script src="inr.js?v=20261222.4"></script>
+    <script src="js/inr_app.js?v=20261222.7"></script>
+  </body>
+</html>

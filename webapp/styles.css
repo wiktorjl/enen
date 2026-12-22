@@ -109,7 +109,7 @@ a:focus-visible,
 
 .lab-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
   min-height: 3.25rem;
@@ -125,6 +125,30 @@ a:focus-visible,
   font: 700 1rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
   letter-spacing: 0.02em;
   text-decoration: none;
+}
+
+.page-links {
+  display: flex;
+  gap: 0.15rem;
+  font: 700 0.72rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.page-links a {
+  border-bottom: 2px solid transparent;
+  padding: 0.45rem 0.5rem 0.35rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.page-links a:hover {
+  color: var(--ink);
+}
+
+.page-links a[aria-current="page"] {
+  border-bottom-color: var(--green);
+  color: var(--ink);
 }
 
 .runtime-readout {

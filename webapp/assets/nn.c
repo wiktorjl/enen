@@ -57,9 +57,8 @@ static void softmax(double *logits, size_t count) {
  *
  *     z_j = bias_j + sum_i(activation_i * weight_ij)
  *
- * Hidden layers store sigmoid(z_j). The output layer first stores the raw
- * scores (logits), then softmax() converts them into one class distribution.
- * The resulting output activations sum to one.
+ * Hidden layers store sigmoid(z_j). At the output, apply sigmoid to a
+ * single score for regression or softmax to a vector of class scores.
  */
 void forward_pass(const double *inputs, Net *net) {
     /* Layer zero is data, not a computed layer. */
@@ -88,8 +87,13 @@ void forward_pass(const double *inputs, Net *net) {
         }
     }
 
-    softmax(net->activations[output_layer],
-            (size_t)net->layer_sizes[output_layer]);
+    double *output = net->activations[output_layer];
+    int output_size = net->layer_sizes[output_layer];
+    if (output_size == 1) {
+        output[0] = sigmoid(output[0]);
+    } else {
+        softmax(output, (size_t)output_size);
+    }
 }
 
 /* --- Backpropagation --------------------------------------------------- */
@@ -97,8 +101,12 @@ void forward_pass(const double *inputs, Net *net) {
 /*
  * Learn from the example most recently passed through forward_pass().
  *
- * This code defines delta with the update-friendly sign (target - prediction),
- * the negative of the usual loss gradient. For softmax plus cross-entropy:
+ * Delta is the negative loss gradient with respect to each weighted sum.
+ * For a sigmoid prediction p and squared error (target - p)^2:
+ *
+ *     output_delta = 2 * (target - p) * p * (1 - p)
+ *
+ * For softmax plus cross-entropy:
  *
  *     output_delta_j = target_j - probability_j
  *
@@ -115,11 +123,16 @@ void backward_pass(const double *target, Net *net, double learning_rate) {
     int output_layer = net->num_layers - 1;
     int output_size = net->layer_sizes[output_layer];
 
-    /* 1. Output deltas: the negative loss gradient with respect to each logit.
-     * Softmax plus cross-entropy simplifies this to target - probability. */
-    for (int output = 0; output < output_size; output++) {
-        net->deltas[output_layer][output] =
-            target[output] - net->activations[output_layer][output];
+    /* 1. Compute the output deltas for the chosen loss. */
+    if (output_size == 1) {
+        double prediction = net->activations[output_layer][0];
+        net->deltas[output_layer][0] =
+            2.0 * (target[0] - prediction) * sigmoid_derivative(prediction);
+    } else {
+        for (int output = 0; output < output_size; output++) {
+            net->deltas[output_layer][output] =
+                target[output] - net->activations[output_layer][output];
+        }
     }
 
     /*
@@ -144,7 +157,7 @@ void backward_pass(const double *target, Net *net, double learning_rate) {
     }
 
     /* 3. Apply SGD once all deltas are ready. Because delta is the NEGATIVE
-     * gradient, += moves parameters toward lower cross-entropy. */
+     * gradient, += moves parameters toward lower loss. */
     for (int layer = 0; layer < output_layer; layer++) {
         size_t source_count = (size_t)net->layer_sizes[layer];
         size_t destination_count = (size_t)net->layer_sizes[layer + 1];

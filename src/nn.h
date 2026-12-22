@@ -10,12 +10,12 @@ typedef struct {
     double **deltas;       /* Negative loss gradients for the weighted sums. */
 } Net;
 
-/* Copy layer_sizes[0] inputs and compute sigmoid hidden activations.
- * The final layer holds the softmax class probabilities. */
+/* Hidden layers use sigmoid. One output predicts a scalar in [0, 1] via
+ * sigmoid. Two or more outputs hold softmax class probabilities. */
 void forward_pass(const double *inputs, Net *net);
 
-/* Update weights and biases using the last forward pass and its one-hot target.
- * The learning rate must be finite and positive. */
+/* One SGD step using the last forward pass. A scalar target uses squared
+ * error, a one-hot target uses cross-entropy. Use a finite positive rate. */
 void backward_pass(const double *target, Net *net, double learning_rate);
 
 #endif
