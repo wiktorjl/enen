@@ -1,6 +1,48 @@
 [
   {
     "directory": ".",
+    "file": "src/enl.c",
+    "output": "build/enl.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/enl.c", "-o", "build/enl.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/enl_rice.c",
+    "output": "build/enl_rice.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/enl_rice.c", "-o", "build/enl_rice.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/enl_search.c",
+    "output": "build/enl_search.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/enl_search.c", "-o", "build/enl_search.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/cli/enen_gate.c",
+    "output": "build/cli/enen_gate.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/enen_gate.c", "-o", "build/cli/enen_gate.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/cli/enl_experiment.c",
+    "output": "build/cli/enl_experiment.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/enl_experiment.c", "-o", "build/cli/enl_experiment.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/io/new_file.c",
+    "output": "build/io/new_file.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/new_file.c", "-o", "build/io/new_file.o"]
+  },
+  {
+    "directory": ".",
+    "file": "tests/test_enl.c",
+    "output": "build/test_enl.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "tests/test_enl.c", "-o", "build/test_enl.o"]
+  },
+  {
+    "directory": ".",
     "file": "src/cli/inr_files.c",
     "output": "build/cli/inr_files.o",
     "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/inr_files.c", "-o", "build/cli/inr_files.o"]

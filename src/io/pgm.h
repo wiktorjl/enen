@@ -12,4 +12,11 @@ int load_pgm(const char *path, double *pixels, int max_pixels, int *width, int *
  * is replaced only after the new one is complete. */
 int save_pgm(const char *path, const double *pixels, int width, int height);
 
+/* The same pair for exact pixel values. Loading refuses what the bytes alone
+ * could not restore: a maxval other than 255, or data after the image. Saving
+ * refuses to replace a file. */
+int load_pgm_bytes(const char *path, unsigned char *pixels, int max_pixels,
+                   int *width, int *height);
+int save_new_pgm(const char *path, const unsigned char *pixels, int width, int height);
+
 #endif

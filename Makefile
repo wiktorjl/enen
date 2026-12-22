@@ -13,7 +13,8 @@ SHARED_SOURCES := $(CORE_SOURCES) src/io/dataset.c src/io/model_io.c src/io/atom
 NATIVE_OBJECTS := $(SHARED_SOURCES:src/%.c=$(BUILD_DIR)/%.o) $(BUILD_DIR)/io/config.o
 WEB_SOURCES := src/web/web_api.c src/web/digit_inference.c $(SHARED_SOURCES)
 WEB_OBJECTS := $(WEB_SOURCES:src/%.c=$(BUILD_DIR)/%.o)
-PROGRAMS := digits accuracy gym convert_optdigits inr
+PROGRAMS := digits accuracy gym convert_optdigits inr enen_gate
+ENL_OBJECTS := $(BUILD_DIR)/enl.o $(BUILD_DIR)/enl_rice.o $(BUILD_DIR)/enl_search.o
 WEB_MODULE := webapp/enen.js
 WEB_WASM := webapp/enen.wasm
 INR_WEB_SOURCES := src/web/inr_api.c src/inr_image.c src/nn.c src/model.c src/training.c \
@@ -38,11 +39,17 @@ $(BUILD_DIR)/digits: $(BUILD_DIR)/cli/train_digits.o $(BUILD_DIR)/cli/report.o $
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
 $(BUILD_DIR)/inr: $(BUILD_DIR)/cli/inr.o $(BUILD_DIR)/inr_image.o $(BUILD_DIR)/cli/inr_files.o \
-		$(BUILD_DIR)/io/pgm.o $(BUILD_DIR)/cli/report.o $(NATIVE_OBJECTS) | $(MODEL_DIR)
+		$(BUILD_DIR)/io/pgm.o $(BUILD_DIR)/io/new_file.o $(BUILD_DIR)/cli/report.o \
+		$(NATIVE_OBJECTS) | $(MODEL_DIR)
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
 inr-demo: $(BUILD_DIR)/inr
 	./$< $(INR_FLAGS)
+
+$(BUILD_DIR)/enen_gate: $(BUILD_DIR)/cli/enen_gate.o $(BUILD_DIR)/cli/enl_experiment.o \
+		$(ENL_OBJECTS) $(BUILD_DIR)/io/pgm.o $(BUILD_DIR)/io/new_file.o \
+		$(BUILD_DIR)/io/atomic_file.o $(BUILD_DIR)/inr_image.o $(BUILD_DIR)/training.o $(BUILD_DIR)/nn.o
+	$(CC) $(CFLAGS) $^ -lz $(LDLIBS) -o $@
 
 $(BUILD_DIR)/accuracy: $(BUILD_DIR)/cli/measure_accuracy.o $(BUILD_DIR)/cli/report.o $(NATIVE_OBJECTS)
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
@@ -58,6 +65,10 @@ $(BUILD_DIR)/test_core: $(BUILD_DIR)/test_core.o $(NATIVE_OBJECTS)
 
 $(BUILD_DIR)/test_gradients: $(BUILD_DIR)/test_gradients.o $(BUILD_DIR)/nn.o $(BUILD_DIR)/model.o
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
+
+$(BUILD_DIR)/test_enl: $(BUILD_DIR)/test_enl.o $(ENL_OBJECTS) $(BUILD_DIR)/inr_image.o \
+		$(BUILD_DIR)/training.o $(BUILD_DIR)/nn.o
+	$(CC) $(CFLAGS) $^ -lz $(LDLIBS) -o $@
 
 $(BUILD_DIR)/test_web_api: $(BUILD_DIR)/test_web_api.o $(WEB_OBJECTS)
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
@@ -117,9 +128,11 @@ $(BUILD_DIR)/%.o: src/%.c
 $(BUILD_DIR)/test_%.o: tests/test_%.c | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
-check: all $(BUILD_DIR)/test_gradients $(BUILD_DIR)/test_core $(BUILD_DIR)/test_web_api
+check: all $(addprefix $(BUILD_DIR)/,test_gradients test_core test_enl test_web_api)
 	./$(BUILD_DIR)/test_gradients
 	./$(BUILD_DIR)/test_core
+	./$(BUILD_DIR)/test_enl
+	./$(BUILD_DIR)/enen_gate test
 	./$(BUILD_DIR)/test_web_api
 	./$(BUILD_DIR)/convert_optdigits datasets/optdigits.tra $(BUILD_DIR)/train.csv datasets/optdigits.tes $(BUILD_DIR)/test.csv
 	cmp datasets/UCI_digits_train.csv $(BUILD_DIR)/train.csv
