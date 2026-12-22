@@ -1,0 +1,7 @@
+# Run with Python 3.12, numpy 2.5, matplotlib 3.11 and torch 2.16.
+# The extra index offers a CPU-only torch, which is far smaller than the GPU build.
+--extra-index-url https://download.pytorch.org/whl/cpu
+jupyterlab
+matplotlib
+numpy
+torch
