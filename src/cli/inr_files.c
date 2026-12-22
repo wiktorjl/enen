@@ -30,49 +30,119 @@ static int parse_number(const char *text, int low, int high, char end, int *valu
     return 0;
 }
 
-int compress_command(int argc, char **argv) {
-    /* The defaults are the browser's 457-parameter, 8-bit preset. */
-    int hidden[2] = {16, 12};
-    int frequencies = 3;
-    int bits = 8;
-    int epochs = INR_EPOCHS;
+typedef struct {
+    int hidden[2];
+    int frequencies;
+    int bits;
+    int epochs;
+} CompressOptions;
 
+/* Read the "--name value" pairs after the two file names. */
+static int parse_compress_options(int argc, char **argv, CompressOptions *options) {
     if (argc < 4 || argc % 2 != 0) {
         fputs(COMPRESS_USAGE, stderr);
-        return EXIT_FAILURE;
+        return -1;
     }
     for (int i = 4; i < argc; i += 2) {
         const char *option = argv[i];
         const char *value = argv[i + 1];
-        int bad = 1;
+        int status = -1;
         if (strcmp(option, "--hidden") == 0) {
             const char *comma = strchr(value, ',');
-            bad = !comma || parse_number(value, 1, INR_MAX_HIDDEN, ',', &hidden[0]) ||
-                  parse_number(comma + 1, 1, INR_MAX_HIDDEN, '\0', &hidden[1]);
+            if (comma && parse_number(value, 1, INR_MAX_HIDDEN, ',', &options->hidden[0]) == 0) {
+                status = parse_number(comma + 1, 1, INR_MAX_HIDDEN, '\0', &options->hidden[1]);
+            }
         } else if (strcmp(option, "--frequencies") == 0) {
-            bad = parse_number(value, 0, INR_MAX_FREQUENCIES, '\0', &frequencies);
+            status = parse_number(value, 0, INR_MAX_FREQUENCIES, '\0', &options->frequencies);
         } else if (strcmp(option, "--bits") == 0) {
-            bad = parse_number(value, 2, 64, '\0', &bits) || !model_valid_bits(bits);
+            status = parse_number(value, 2, 64, '\0', &options->bits);
+            if (!model_valid_bits(options->bits)) {
+                status = -1;
+            }
         } else if (strcmp(option, "--epochs") == 0) {
-            bad = parse_number(value, 1, MAX_EPOCHS, '\0', &epochs);
+            status = parse_number(value, 1, MAX_EPOCHS, '\0', &options->epochs);
         }
-        if (bad) {
+        if (status != 0) {
             fprintf(stderr, "Invalid option: %s %s\n%s", option, value, COMPRESS_USAGE);
-            return EXIT_FAILURE;
+            return -1;
         }
     }
+    return 0;
+}
 
-    static double target[INR_MAX_PIXELS];
+static int load_square_image(const char *path, double *target, int *side) {
+    int height = 0;
+    if (load_pgm(path, target, INR_MAX_PIXELS, side, &height) != 0) {
+        return -1;
+    }
+    if (*side != height || *side < 2) {
+        fprintf(stderr, "%s: the image must be square, from 2x2 to %dx%d\n",
+                path, INR_MAX_SIDE, INR_MAX_SIDE);
+        return -1;
+    }
+    return 0;
+}
+
+/* Decode the whole image and measure its error. Returns -1 on failure. */
+static double decoded_mse(Net *net, const double *target, const int *order, int side) {
     static double image[INR_MAX_PIXELS];
+    if (inr_decode(net, image, side) != 0) {
+        fprintf(stderr, "The network produced a non-finite brightness.\n");
+        return -1.0;
+    }
+    /* Training shuffles 'order', which does not change a mean over all of it. */
+    return inr_mse(image, target, order, side * side);
+}
+
+/* Train on every pixel, reporting the error about ten times. */
+static int fit_image(Net *net, const double *target, int *order, int side, int epochs) {
+    int report_interval = (epochs + 9) / 10;
+    for (int epoch = 1; epoch <= epochs; epoch++) {
+        inr_train_epoch(net, target, order, side * side, inr_learning_rate(epoch, epochs), side);
+        if (epoch % report_interval == 0 || epoch == epochs) {
+            double mse = decoded_mse(net, target, order, side);
+            if (mse < 0.0) {
+                return -1;
+            }
+            printf("Epoch %d   MSE %.6f\n", epoch, mse);
+            fflush(stdout);
+        }
+    }
+    return 0;
+}
+
+/* Load the file back to report what someone decompressing it will get. */
+static int report_saved_file(const char *path, const double *target, const int *order,
+                             int side, int bits) {
+    Net *stored = load_net_checked(path, inr_accepts_shape);
+    if (!stored) {
+        return -1;
+    }
+    double mse = decoded_mse(stored, target, order, side);
+    long bytes = model_file_bytes(stored->layer_sizes, stored->num_layers, bits);
+    free_net(stored);
+    if (mse < 0.0) {
+        return -1;
+    }
+    int pixels = side * side;
+    printf("Saved %s: %ld bytes at %d bits, MSE %.6f\n", path, bytes, bits, mse);
+    printf("Compression ratio: %d raw bytes / %ld model bytes = %.2f:1%s\n",
+           pixels, bytes, (double)pixels / bytes,
+           bytes >= pixels ? " (the model is not smaller than the image)" : "");
+    printf("The model does not store the image size. Restore it with:\n"
+           "  inr decompress %s restored.pgm --size %d\n", path, side);
+    return 0;
+}
+
+int compress_command(int argc, char **argv) {
+    /* The defaults are the browser's 457-parameter, 8-bit preset. */
+    CompressOptions options = {
+        .hidden = {16, 12}, .frequencies = 3, .bits = 8, .epochs = INR_EPOCHS};
+    static double target[INR_MAX_PIXELS];
     static int order[INR_MAX_PIXELS];
     int side = 0;
-    int height = 0;
-    if (load_pgm(argv[2], target, INR_MAX_PIXELS, &side, &height) != 0) {
-        return EXIT_FAILURE;
-    }
-    if (side != height || side < 2) {
-        fprintf(stderr, "%s: the image must be square, from 2x2 to %dx%d\n",
-                argv[2], INR_MAX_SIDE, INR_MAX_SIDE);
+    if (parse_compress_options(argc, argv, &options) != 0 ||
+        load_square_image(argv[2], target, &side) != 0) {
         return EXIT_FAILURE;
     }
     int pixels = side * side;
@@ -80,11 +150,10 @@ int compress_command(int argc, char **argv) {
         order[i] = i;
     }
 
-    int shape[4] = {inr_input_size(frequencies), hidden[0], hidden[1], 1};
     Config config = {
-        .input_size = shape[0],
+        .input_size = inr_input_size(options.frequencies),
         .num_hidden_layers = 2,
-        .hidden_layer_sizes = &shape[1],
+        .hidden_layer_sizes = options.hidden,
         .output_size = 1,
     };
     srand(42);
@@ -95,43 +164,17 @@ int compress_command(int argc, char **argv) {
     print_network_shape(net);
     printf("%d pixels / %d parameters\n", pixels, inr_parameter_count(net));
 
+    /* As in the demo, the pixel order does not depend on the network's shape. */
     srand(42);
-    for (int epoch = 1; epoch <= epochs; epoch++) {
-        inr_train_epoch(net, target, order, pixels, inr_learning_rate(epoch, epochs), side);
-        if (epoch % ((epochs + 9) / 10) == 0 || epoch == epochs) {
-            if (inr_decode(net, image, side) != 0) {
-                fprintf(stderr, "The network produced a non-finite brightness.\n");
-                free_net(net);
-                return EXIT_FAILURE;
-            }
-            printf("Epoch %d   MSE %.6f\n", epoch, inr_mse(image, target, order, pixels));
-            fflush(stdout);
-        }
+    int status = fit_image(net, target, order, side, options.epochs);
+    if (status == 0) {
+        status = save_net_bits(net, argv[3], options.bits);
     }
-
-    int saved = save_net_bits(net, argv[3], bits);
-    long bytes = model_file_bytes(net->layer_sizes, net->num_layers, bits);
     free_net(net);
-    if (saved != 0) {
-        return EXIT_FAILURE;
+    if (status == 0) {
+        status = report_saved_file(argv[3], target, order, side, options.bits);
     }
-
-    /* Report what someone decompressing the file will actually get. */
-    Net *stored = load_net_checked(argv[3], inr_accepts_shape);
-    if (!stored || inr_decode(stored, image, side) != 0) {
-        free_net(stored);
-        return EXIT_FAILURE;
-    }
-    free_net(stored);
-    /* Training shuffled 'order', which does not change a mean over all of it. */
-    printf("Saved %s: %ld bytes at %d bits, MSE %.6f\n",
-           argv[3], bytes, bits, inr_mse(image, target, order, pixels));
-    printf("Compression ratio: %d raw bytes / %ld model bytes = %.2f:1%s\n",
-           pixels, bytes, (double)pixels / bytes,
-           bytes >= pixels ? " (the model is not smaller than the image)" : "");
-    printf("The model does not store the image size. Restore it with:\n"
-           "  inr decompress %s restored.pgm --size %d\n", argv[3], side);
-    return EXIT_SUCCESS;
+    return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 int decompress_command(int argc, char **argv) {

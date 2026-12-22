@@ -184,6 +184,11 @@
     elements.budget.classList.toggle("is-over", bytes >= pixels);
   }
 
+  /* Did rounding the weights visibly hurt? Ignore changes too small to see. */
+  function roundingHurt(trainedMse, fileMse) {
+    return fileMse > trainedMse * 1.5 && fileMse - trainedMse > 0.0005;
+  }
+
   function showMetrics() {
     const epoch = wasm._inr_web_epoch();
     const total = totalEpochs();
@@ -203,7 +208,7 @@
       const fileMse = wasm._inr_web_mse(STORED, 0);
       elements.fileCaption.textContent =
         `${precisionName()}, ${format.format(modelBytes.length)} bytes · MSE ${fileMse.toFixed(5)}`;
-      elements.trio.classList.toggle("is-rounded", fileMse > liveMse * 1.5 && fileMse - liveMse > 0.0005);
+      elements.trio.classList.toggle("is-rounded", roundingHurt(liveMse, fileMse));
     } else {
       elements.fileCaption.textContent = "written when training ends";
       elements.trio.classList.remove("is-rounded");
@@ -694,7 +699,7 @@
     const trainedMse = wasm._inr_web_mse(LIVE, 0);
     const fileMse = wasm._inr_web_mse(STORED, 0);
     const rounding =
-      fileMse > trainedMse * 1.5 && fileMse - trainedMse > 0.0005
+      roundingHurt(trainedMse, fileMse)
         ? ` Rounding to ${precisionName()} raised the error from ${trainedMse.toFixed(5)} to ${fileMse.toFixed(5)}; try more bits.`
         : "";
     setStatus(

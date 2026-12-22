@@ -343,67 +343,87 @@ function setupInterface() {
   setDrawingTool("draw");
 }
 
-function readNetworkSnapshot(initial = false) {
-  const wasm = state.wasm;
-  const layerCount = wasm._web_num_layers();
-  const layerSizes = Array.from(
-    { length: layerCount },
-    (_, layer) => wasm._web_layer_size(layer),
-  );
-  if (layerCount !== 4 || layerSizes.some((size) => size <= 0)) {
+// Copy doubles out of Wasm memory, which later C calls may overwrite.
+function copyWasmDoubles(pointer, count) {
+  const offset = pointer / Float64Array.BYTES_PER_ELEMENT;
+  return Float64Array.from(state.wasm.HEAPF64.subarray(offset, offset + count));
+}
+
+function readLayerSizes() {
+  const layerSizes = modelShape();
+  if (layerSizes.length !== 4 || layerSizes.some((size) => size <= 0)) {
     throw new Error("C runtime reported an invalid network architecture");
   }
-  const activationCount = layerSizes.reduce((total, size) => total + size, 0);
-  let activations;
-  let label;
-  if (initial) {
-    label = wasm._web_copy_training_sample(0);
-    if (label < 0 || wasm._web_inspect_input() < 0) {
-      throw new Error("C runtime could not inspect the initial training example");
-    }
-    activations = new Float64Array(activationCount);
-    let offset = 0;
-    for (let layer = 0; layer < layerCount; layer += 1) {
-      for (let node = 0; node < layerSizes[layer]; node += 1) {
-        activations[offset++] = wasm._web_activation(layer, node);
-      }
-    }
-  } else {
-    const pointer = wasm._web_activation_snapshot();
-    if (!pointer || wasm._web_activation_count() !== activationCount) {
-      throw new Error("C runtime did not provide a complete activation snapshot");
-    }
-    const offset = pointer / Float64Array.BYTES_PER_ELEMENT;
-    activations = Float64Array.from(
-      wasm.HEAPF64.subarray(offset, offset + activationCount),
-    );
-    label = wasm._web_last_training_label();
-  }
+  return layerSizes;
+}
 
-  const weights = [];
-  for (let layer = 0; layer < layerCount - 1; layer += 1) {
-    const pointer = wasm._web_layer_weights(layer);
-    const count = layerSizes[layer] * layerSizes[layer + 1];
+// Activations from the most recent forward pass.
+function readLiveActivations(layerSizes) {
+  return Float64Array.from(layerSizes.flatMap((size, layer) =>
+    Array.from({ length: size }, (_, node) => state.wasm._web_activation(layer, node))));
+}
+
+// Activations C saved for the last training example of the latest batch.
+function readTrainingActivations(layerSizes) {
+  const pointer = state.wasm._web_activation_snapshot();
+  const count = layerSizes.reduce((total, size) => total + size, 0);
+  if (!pointer || state.wasm._web_activation_count() !== count) {
+    throw new Error("C runtime did not provide a complete activation snapshot");
+  }
+  return copyWasmDoubles(pointer, count);
+}
+
+// Everything the network renderer needs for one frame.
+function createSnapshot(layerSizes, activations, label, version) {
+  const weights = layerSizes.slice(0, -1).map((size, layer) => {
+    const pointer = state.wasm._web_layer_weights(layer);
     if (!pointer) throw new Error("C runtime did not provide network weights");
-    const offset = pointer / Float64Array.BYTES_PER_ELEMENT;
-    weights.push(Float64Array.from(wasm.HEAPF64.subarray(offset, offset + count)));
-  }
-  if (label < 0 || label > 9 ||
-      !activations.every((value) => Number.isFinite(value) && value >= 0 && value <= 1) ||
+    return copyWasmDoubles(pointer, size * layerSizes[layer + 1]);
+  });
+  if (!activations.every((value) => Number.isFinite(value) && value >= 0 && value <= 1) ||
       weights.some((matrix) => !matrix.every(Number.isFinite))) {
-    throw new Error("C runtime produced a non-finite visualization state");
+    throw new Error("C runtime produced an invalid visualization state");
   }
-  return {
+  return { layerSizes, activations, weights, label, version };
+}
+
+// Before the first update there is no saved example, so run one directly.
+function readInitialSnapshot() {
+  const label = state.wasm._web_copy_training_sample(0);
+  if (label < 0 || state.wasm._web_inspect_input() < 0) {
+    throw new Error("C runtime could not inspect the initial training example");
+  }
+  const layerSizes = readLayerSizes();
+  return createSnapshot(layerSizes, readLiveActivations(layerSizes), label, 0);
+}
+
+function readTrainingSnapshot() {
+  const label = state.wasm._web_last_training_label();
+  if (label < 0 || label > 9) {
+    throw new Error("C runtime did not report a training label");
+  }
+  const layerSizes = readLayerSizes();
+  return createSnapshot(
     layerSizes,
-    activations,
-    weights,
+    readTrainingActivations(layerSizes),
     label,
-    version: initial ? 0 : wasm._web_activation_version(),
-  };
+    state.wasm._web_activation_version(),
+  );
+}
+
+function readLiveSnapshot() {
+  const layerSizes = readLayerSizes();
+  state.networkVisualizationVersion += 1;
+  return createSnapshot(
+    layerSizes,
+    readLiveActivations(layerSizes),
+    null,
+    state.networkVisualizationVersion,
+  );
 }
 
 function renderTrainingSnapshot(initial = false, animate = true) {
-  const snapshot = readNetworkSnapshot(initial);
+  const snapshot = initial ? readInitialSnapshot() : readTrainingSnapshot();
   drawNetworkSample(ui.networkSampleCanvas, snapshot.activations.subarray(0, 64));
   ui.networkSampleLabel.textContent = String(snapshot.label);
   ui.networkSampleCaption.textContent = initial
@@ -418,50 +438,6 @@ function renderTrainingSnapshot(initial = false, animate = true) {
   return snapshot;
 }
 
-function readLiveNetworkSnapshot() {
-  const wasm = state.wasm;
-  const layerCount = wasm._web_num_layers();
-  const layerSizes = Array.from(
-    { length: layerCount },
-    (_, layer) => wasm._web_layer_size(layer),
-  );
-  if (layerCount !== 4 || layerSizes.some((size) => size <= 0)) {
-    throw new Error("C runtime reported an invalid recognition architecture");
-  }
-
-  const activationCount = layerSizes.reduce((total, size) => total + size, 0);
-  const activations = new Float64Array(activationCount);
-  let activationOffset = 0;
-  for (let layer = 0; layer < layerCount; layer += 1) {
-    for (let node = 0; node < layerSizes[layer]; node += 1) {
-      activations[activationOffset++] = wasm._web_activation(layer, node);
-    }
-  }
-
-  const weights = [];
-  for (let layer = 0; layer < layerCount - 1; layer += 1) {
-    const pointer = wasm._web_layer_weights(layer);
-    const count = layerSizes[layer] * layerSizes[layer + 1];
-    if (!pointer) throw new Error("C runtime did not provide recognition weights");
-    const offset = pointer / Float64Array.BYTES_PER_ELEMENT;
-    weights.push(Float64Array.from(wasm.HEAPF64.subarray(offset, offset + count)));
-  }
-
-  if (!activations.every(
-    (value) => Number.isFinite(value) && value >= 0 && value <= 1,
-  ) || weights.some((matrix) => !matrix.every(Number.isFinite))) {
-    throw new Error("C runtime produced an invalid recognition visualization");
-  }
-  state.networkVisualizationVersion += 1;
-  return {
-    layerSizes,
-    activations,
-    weights,
-    label: null,
-    version: state.networkVisualizationVersion,
-  };
-}
-
 function renderRecognitionSnapshot(pixels) {
   // web_predict() averages several nearby variants for stability. For a
   // readable activation diagram, inspect the centered drawing itself once and
@@ -471,7 +447,7 @@ function renderRecognitionSnapshot(pixels) {
   if (directPrediction < 0) {
     throw new Error("C runtime could not inspect the centered drawing");
   }
-  const snapshot = readLiveNetworkSnapshot();
+  const snapshot = readLiveSnapshot();
   drawNetworkSample(ui.networkSampleCanvas, pixels);
   ui.networkSampleLabel.textContent = String(directPrediction);
   ui.networkSampleCaption.textContent = "Centered recognition input";
@@ -491,7 +467,7 @@ function renderNetworkAtRest(status = "Weights · no input") {
   if (state.wasm._web_inspect_input() < 0) {
     throw new Error("C runtime could not inspect the resting model");
   }
-  const snapshot = readLiveNetworkSnapshot();
+  const snapshot = readLiveSnapshot();
   drawNetworkSample(ui.networkSampleCanvas, pixels);
   ui.networkSampleLabel.textContent = "—";
   ui.networkSampleCaption.textContent = "No input";
@@ -527,8 +503,7 @@ function writeWasmInput(pixels) {
 }
 
 function readWasmInput() {
-  const offset = state.wasm._web_input_buffer() / Float64Array.BYTES_PER_ELEMENT;
-  return Float64Array.from(state.wasm.HEAPF64.subarray(offset, offset + 64));
+  return copyWasmDoubles(state.wasm._web_input_buffer(), 64);
 }
 
 async function prepareDrawingData() {
@@ -877,10 +852,7 @@ function configureSelectedModel({ announce = true } = {}) {
   ) !== 0) {
     throw new Error("C runtime could not create the selected architecture");
   }
-  const actualShape = Array.from(
-    { length: state.wasm._web_num_layers() },
-    (_, layer) => state.wasm._web_layer_size(layer),
-  );
+  const actualShape = modelShape();
   const expectedShape = [64, config.firstHidden, config.secondHidden, 10];
   if (actualShape.join(",") !== expectedShape.join(",")) {
     throw new Error("C runtime created a different architecture than requested");

@@ -211,7 +211,7 @@ function renderDrawingCheckDigit(canvas, label, random, useAlternatePath) {
   context.restore();
 }
 
-function createSyntheticSamples(samplesPerDigit, seed) {
+function createSamples(samplesPerDigit, seed, renderDigit) {
   const canvas = document.createElement("canvas");
   canvas.width = 96;
   canvas.height = 96;
@@ -220,10 +220,11 @@ function createSyntheticSamples(samplesPerDigit, seed) {
 
   for (let label = 0; label < 10; label += 1) {
     for (let index = 0; index < samplesPerDigit; index += 1) {
-      renderSyntheticDigit(canvas, label, random, index % 2 === 0);
+      // Alternate between pen strokes and printed fonts.
+      renderDigit(canvas, label, random, index % 2 === 0);
       const pixels = canvasToPixels(canvas);
       if (!pixels) {
-        throw new Error(`Could not rasterize synthetic digit ${label}`);
+        throw new Error(`Could not rasterize generated digit ${label}`);
       }
       samples.push({ label, pixels });
     }
@@ -231,22 +232,10 @@ function createSyntheticSamples(samplesPerDigit, seed) {
   return samples;
 }
 
-function createDrawingCheckSamples(samplesPerDigit, seed) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 96;
-  canvas.height = 96;
-  const random = new SeededRandom(seed);
-  const samples = [];
+function createSyntheticSamples(samplesPerDigit, seed) {
+  return createSamples(samplesPerDigit, seed, renderSyntheticDigit);
+}
 
-  for (let label = 0; label < 10; label += 1) {
-    for (let index = 0; index < samplesPerDigit; index += 1) {
-      renderDrawingCheckDigit(canvas, label, random, index % 2 === 0);
-      const pixels = canvasToPixels(canvas);
-      if (!pixels) {
-        throw new Error(`Could not rasterize drawing check ${label}`);
-      }
-      samples.push({ label, pixels });
-    }
-  }
-  return samples;
+function createDrawingCheckSamples(samplesPerDigit, seed) {
+  return createSamples(samplesPerDigit, seed, renderDrawingCheckDigit);
 }

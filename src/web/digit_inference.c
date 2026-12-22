@@ -61,9 +61,6 @@ static void thicken_pixels(const double *input, double *output) {
             }
             double blended = input[index] * 0.88 + neighbor * 0.12;
             output[index] = input[index] > blended ? input[index] : blended;
-            if (output[index] > 1.0) {
-                output[index] = 1.0;
-            }
         }
     }
 }

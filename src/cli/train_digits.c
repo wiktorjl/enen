@@ -64,31 +64,30 @@ int main(int argc, char **argv) {
     if (!config) {
         return EXIT_FAILURE;
     }
+    Dataset training = {0};
+    Dataset test = {0};
+    int status = EXIT_FAILURE;
 
+    /* 1. Start from random weights, or from a saved model. */
     srand((unsigned int)time(NULL));
     Net *net = model_path ? load_net(model_path) : create_net(config);
     if (!net) {
-        free_config(config);
-        return EXIT_FAILURE;
+        goto cleanup;
     }
     if (!net_matches_dimensions(net, config->input_size, config->output_size)) {
         fprintf(stderr,
                 "Model dimensions do not match the configured dataset "
                 "(%d inputs, %d classes)\n",
                 config->input_size, config->output_size);
-        free_net(net);
-        free_config(config);
-        return EXIT_FAILURE;
+        goto cleanup;
     }
     print_network_shape(net);
 
-    Dataset training = {0};
+    /* 2. Fit the training split. A saved model has already done this. */
     if (!model_path) {
         if (load_dataset(config->train_dataset_path, config->input_size,
                          config->output_size, &training) != 0) {
-            free_net(net);
-            free_config(config);
-            return EXIT_FAILURE;
+            goto cleanup;
         }
         printf("Training on %d samples for %d epochs...\n",
                training.num_samples, config->epochs);
@@ -96,33 +95,29 @@ int main(int argc, char **argv) {
                              training.num_samples, net, config->epochs,
                              config->learning_rate) != 0) {
             fprintf(stderr, "Training failed\n");
-            free_dataset(&training);
-            free_net(net);
-            free_config(config);
-            return EXIT_FAILURE;
+            goto cleanup;
         }
-        free_dataset(&training);
     }
 
-    Dataset test = {0};
+    /* 3. Measure accuracy on examples the network has never seen. */
     if (load_dataset(config->test_dataset_path, config->input_size,
                      config->output_size, &test) != 0) {
-        free_net(net);
-        free_config(config);
-        return EXIT_FAILURE;
+        goto cleanup;
     }
     printf("Evaluating on %d held-out samples...\n", test.num_samples);
     report_results(&test, net);
 
-    int status = EXIT_SUCCESS;
+    /* 4. Keep the newly trained weights. */
     if (!model_path) {
         if (save_net(net, MODEL_PATH) != 0) {
-            status = EXIT_FAILURE;
-        } else {
-            printf("\nSaved model to %s\n", MODEL_PATH);
+            goto cleanup;
         }
+        printf("\nSaved model to %s\n", MODEL_PATH);
     }
+    status = EXIT_SUCCESS;
 
+cleanup:
+    free_dataset(&training);
     free_dataset(&test);
     free_net(net);
     free_config(config);
