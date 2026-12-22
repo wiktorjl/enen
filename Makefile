@@ -37,7 +37,8 @@ $(BUILD_DIR) $(MODEL_DIR):
 $(BUILD_DIR)/digits: $(BUILD_DIR)/cli/train_digits.o $(BUILD_DIR)/cli/report.o $(NATIVE_OBJECTS) | $(MODEL_DIR)
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
-$(BUILD_DIR)/inr: $(BUILD_DIR)/cli/inr.o $(BUILD_DIR)/inr_image.o $(BUILD_DIR)/cli/report.o $(NATIVE_OBJECTS) | $(MODEL_DIR)
+$(BUILD_DIR)/inr: $(BUILD_DIR)/cli/inr.o $(BUILD_DIR)/inr_image.o $(BUILD_DIR)/cli/inr_files.o \
+		$(BUILD_DIR)/io/pgm.o $(BUILD_DIR)/cli/report.o $(NATIVE_OBJECTS) | $(MODEL_DIR)
 	$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@
 
 inr-demo: $(BUILD_DIR)/inr

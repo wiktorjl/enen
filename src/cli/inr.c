@@ -4,6 +4,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "cli/inr_files.h"
 #include "inr_image.h"
 #include "io/model_io.h"
 #include "model.h"
@@ -96,6 +97,12 @@ static int compress(Net *net, int missing, const char *path) {
 }
 
 int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "compress") == 0) {
+        return compress_command(argc, argv);
+    }
+    if (argc > 1 && strcmp(argv[1], "decompress") == 0) {
+        return decompress_command(argc, argv);
+    }
     if (argc == 3 && strcmp(argv[1], "--load") == 0) {
         Net *net = load_net_checked(argv[2], inr_accepts_shape);
         if (!net) {
@@ -121,8 +128,11 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--missing") == 0) {
             missing = (int)lround(0.30 * INR_PIXELS);
         } else {
-            fprintf(stderr, "Usage: %s [--positional] [--missing] | --load MODEL\n",
-                    argv[0]);
+            fprintf(stderr,
+                    "Usage: %s [--positional] [--missing] | --load MODEL\n"
+                    "       %s compress IMAGE.pgm MODEL [options]\n"
+                    "       %s decompress MODEL IMAGE.pgm [--size N]\n",
+                    argv[0], argv[0], argv[0]);
             return EXIT_FAILURE;
         }
     }

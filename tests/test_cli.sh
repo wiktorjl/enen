@@ -119,4 +119,26 @@ grep -q 'Fitting 6 samples; validating on 2 samples.' command.log || fail 'indep
 "$binary_dir/gym" > command.log 2>&1
 grep -q 'Fitting 4 samples; validating on 2 samples.' command.log || fail 'default holdout failed'
 
+# Image compression: a 4x4 gradient through compress and decompress.
+printf 'P2\n# gradient\n4 4\n255\n0 17 34 51 68 85 102 119 136 153 170 187 204 221 238 255\n' > in.pgm
+"$binary_dir/inr" compress in.pgm tiny.model --hidden 3,3 --frequencies 0 --epochs 20 > command.log 2>&1
+grep -q 'Saved tiny.model' command.log || fail 'compress did not save a model'
+"$binary_dir/inr" decompress tiny.model out.pgm --size 8 > command.log 2>&1
+[ "$(head -n 2 out.pgm | tail -n 1)" = '8 8' ] || fail 'decompressed size is wrong'
+[ "$(wc -c < out.pgm)" -eq 75 ] || fail 'decompressed file length is wrong'
+"$binary_dir/inr" compress out.pgm tiny.model --epochs 1 > command.log 2>&1 || fail 'binary PGM rejected'
+
+printf 'P2 3 2 255 0 0 0 0 0 0' > wide.pgm
+expect_failure "$binary_dir/inr" compress wide.pgm bad.model
+printf 'P5 4 4 255\nabc' > short.pgm
+expect_failure "$binary_dir/inr" compress short.pgm bad.model
+printf 'P2 100 100 255 0' > large.pgm
+expect_failure "$binary_dir/inr" compress large.pgm bad.model
+expect_failure "$binary_dir/inr" compress in.pgm bad.model --bits 17
+expect_failure "$binary_dir/inr" compress in.pgm bad.model --hidden 99,3
+expect_failure "$binary_dir/inr" compress in.pgm bad.model --epochs
+expect_failure "$binary_dir/inr" decompress in.pgm bad.pgm
+expect_failure "$binary_dir/inr" decompress tiny.model bad.pgm --size 1
+[ ! -e bad.model ] && [ ! -e bad.pgm ] || fail 'a rejected command wrote a file'
+
 echo 'All CLI safety and validation tests passed.'

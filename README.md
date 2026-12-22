@@ -164,6 +164,26 @@ Each run prints its own model path. The decoder selects the input features
 from the saved layer sizes. The demo fixes the random seed, though results
 can vary across C libraries.
 
+#### Compress your own image
+
+`compress` and `decompress` work on square grayscale
+[PGM](https://netpbm.sourceforge.net/doc/pgm.html) images up to 64×64. Convert
+another format first, for example with ImageMagick:
+
+```bash
+magick photo.jpg -colorspace Gray -resize 64x64 -background black \
+    -gravity center -extent 64x64 photo.pgm
+make build/inr
+./build/inr compress photo.pgm photo.model --hidden 36,28 --frequencies 5
+./build/inr decompress photo.model restored.pgm --size 64
+```
+
+`compress` also takes `--bits` (64, 32, or 2 to 16; default 8) and `--epochs`
+(default 3000). The default `14 → 16 → 12 → 1` network writes a 513-byte file.
+The model does not store the image size, so pass `--size` to `decompress`. Any
+size from 2 to 1024 works; a larger one samples the network between the
+original pixels and adds no real detail.
+
 ### Compress an image in the browser
 
 Serve the page as described under [Browser laboratory](#browser-laboratory),

@@ -1,6 +1,18 @@
 [
   {
     "directory": ".",
+    "file": "src/cli/inr_files.c",
+    "output": "build/cli/inr_files.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/inr_files.c", "-o", "build/cli/inr_files.o"]
+  },
+  {
+    "directory": ".",
+    "file": "src/io/pgm.c",
+    "output": "build/io/pgm.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/io/pgm.c", "-o", "build/io/pgm.o"]
+  },
+  {
+    "directory": ".",
     "file": "src/cli/inr.c",
     "output": "build/cli/inr.o",
     "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/inr.c", "-o", "build/cli/inr.o"]
