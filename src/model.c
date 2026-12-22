@@ -87,7 +87,7 @@ static int valid_architecture(const int *layer_sizes, int num_layers) {
             return 0;
         }
     }
-    return layer_sizes[num_layers - 1] >= 2;
+    return 1;
 }
 
 /* Allocate every array, but leave learned weights for the caller to fill. */

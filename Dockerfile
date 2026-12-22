@@ -10,7 +10,8 @@ COPY Makefile ./
 COPY src ./src
 COPY tests/test_wasm.mjs ./tests/test_wasm.mjs
 COPY datasets/optdigits.tra datasets/optdigits.tes ./datasets/
-COPY webapp/index.html webapp/styles.css webapp/app.js ./webapp/
+COPY tests/test_inr_wasm.mjs ./tests/test_inr_wasm.mjs
+COPY webapp/index.html webapp/inr.html webapp/styles.css webapp/inr.css webapp/app.js ./webapp/
 COPY webapp/js ./webapp/js
 RUN mkdir -p webapp/assets \
     && cp datasets/optdigits.tra webapp/assets/optdigits.tra \
@@ -24,11 +25,15 @@ FROM nginxinc/nginx-unprivileged:alpine AS runtime
 
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=wasm-build --chown=101:101 /src/webapp/index.html /usr/share/nginx/html/index.html
+COPY --from=wasm-build --chown=101:101 /src/webapp/inr.html /usr/share/nginx/html/inr.html
 COPY --from=wasm-build --chown=101:101 /src/webapp/styles.css /usr/share/nginx/html/styles.css
+COPY --from=wasm-build --chown=101:101 /src/webapp/inr.css /usr/share/nginx/html/inr.css
 COPY --from=wasm-build --chown=101:101 /src/webapp/app.js /usr/share/nginx/html/app.js
 COPY --from=wasm-build --chown=101:101 /src/webapp/js/ /usr/share/nginx/html/js/
 COPY --from=wasm-build --chown=101:101 /src/webapp/enen.js /usr/share/nginx/html/enen.js
 COPY --from=wasm-build --chown=101:101 /src/webapp/enen.wasm /usr/share/nginx/html/enen.wasm
+COPY --from=wasm-build --chown=101:101 /src/webapp/inr.js /usr/share/nginx/html/inr.js
+COPY --from=wasm-build --chown=101:101 /src/webapp/inr.wasm /usr/share/nginx/html/inr.wasm
 COPY --from=wasm-build --chown=101:101 /src/webapp/assets/nn.c /usr/share/nginx/html/assets/nn.c
 COPY --from=wasm-build --chown=101:101 /src/webapp/assets/optdigits.tra /usr/share/nginx/html/assets/optdigits.tra
 COPY --from=wasm-build --chown=101:101 /src/webapp/assets/optdigits.tes /usr/share/nginx/html/assets/optdigits.tes

@@ -136,6 +136,130 @@ static int check_failed_model_save(Net *net, const char *path) {
     return EXIT_SUCCESS;
 }
 
+static long read_file(const char *path, unsigned char *bytes, long capacity) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return -1;
+    long length = (long)fread(bytes, 1, (size_t)capacity, file);
+    int extra = fgetc(file);
+    fclose(file);
+    return extra == EOF ? length : -1;
+}
+
+static int write_file(const char *path, const unsigned char *bytes, long length) {
+    FILE *file = fopen(path, "wb");
+    if (!file) return -1;
+    int status = fwrite(bytes, 1, (size_t)length, file) == (size_t)length ? 0 : -1;
+    if (fclose(file) != 0) status = -1;
+    return status;
+}
+
+static int accept_any_shape(const int *layer_sizes, int num_layers) {
+    (void)layer_sizes;
+    return num_layers > 0;
+}
+
+/* Every stored parameter must be within half a quantization step. */
+static int within_step(const double *original, const double *loaded, int count, int bits) {
+    double largest = 0.0;
+    for (int i = 0; i < count; i++) largest = fmax(largest, fabs(original[i]));
+    for (int i = 0; i < count; i++) {
+        double tolerance = bits == 32 ? fabs(original[i]) * 1e-7
+                                      : largest / ((1 << (bits - 1)) - 1) * 0.5000001;
+        if (fabs(original[i] - loaded[i]) > tolerance) return 0;
+    }
+    return 1;
+}
+
+static int check_model_precision(void) {
+    int hidden[] = {5, 4};
+    Config config = {.input_size = 3, .num_hidden_layers = 2,
+                     .hidden_layer_sizes = hidden, .output_size = 2};
+    srand(7);
+    Net *net = create_net(&config);
+    CHECK(net != NULL, "precision test network is created");
+    /* Give one bias vector values; the others stay zero (scale zero). */
+    net->biases[1][0] = 0.75;
+    net->biases[1][3] = -0.3;
+    const char *path = "build/precision.model";
+    const char *exact = "build/exact.model";
+    static unsigned char bytes[4096], reference[4096];
+
+    CHECK(save_net(net, exact) == 0 && save_net_bits(net, path, 64) == 0,
+          "64-bit saves succeed");
+    long exact_length = read_file(exact, reference, sizeof(reference));
+    CHECK(exact_length > 0 && exact_length == read_file(path, bytes, sizeof(bytes)) &&
+          memcmp(bytes, reference, (size_t)exact_length) == 0,
+          "64-bit precision writes the original exact format byte for byte");
+    CHECK(exact_length == model_file_bytes(net->layer_sizes, net->num_layers, 64),
+          "64-bit size formula matches the file");
+
+    const int widths[] = {32, 16, 12, 8, 6, 4, 3, 2};
+    for (size_t w = 0; w < sizeof(widths) / sizeof(widths[0]); w++) {
+        int bits = widths[w];
+        CHECK(save_net_bits(net, path, bits) == 0, "reduced precision save succeeds");
+        long length = read_file(path, bytes, sizeof(bytes));
+        CHECK(length == model_file_bytes(net->layer_sizes, net->num_layers, bits),
+              "reduced precision size formula matches the file");
+        CHECK(length < exact_length, "reduced precision files are smaller");
+        Net *loaded = load_net_checked(path, accept_any_shape);
+        CHECK(loaded != NULL && net_matches_dimensions(loaded, 3, 2),
+              "reduced precision model loads with its shape");
+        for (int layer = 0; layer < net->num_layers - 1; layer++) {
+            int weights = net->layer_sizes[layer] * net->layer_sizes[layer + 1];
+            CHECK(within_step(net->weights[layer], loaded->weights[layer], weights, bits),
+                  "weights round trip within half a step");
+            CHECK(within_step(net->biases[layer], loaded->biases[layer],
+                              net->layer_sizes[layer + 1], bits),
+                  "biases round trip within half a step");
+        }
+        CHECK(loaded->biases[0][0] == 0.0 && loaded->biases[2][0] == 0.0,
+              "all-zero tensors stay exactly zero");
+        free_net(loaded);
+    }
+
+    CHECK(save_net_bits(net, path, 1) == -1 && save_net_bits(net, path, 17) == -1 &&
+          save_net_bits(net, path, 0) == -1 && save_net_bits(net, path, 48) == -1,
+          "unsupported precisions are refused");
+    CHECK(!model_valid_bits(33) && model_valid_bits(2) && model_valid_bits(16),
+          "precision validation matches the format");
+
+    /* 3-bit: 54 parameters use 162 bits, so the final byte has padding. */
+    CHECK(save_net_bits(net, path, 3) == 0, "3-bit save succeeds");
+    long length = read_file(path, bytes, sizeof(bytes));
+    CHECK(length > 0, "3-bit file is readable");
+    long bits_field = 12 + 4L * net->num_layers;
+    unsigned char tampered[4096];
+    memcpy(tampered, bytes, (size_t)length);
+    tampered[length - 1] |= 0x80;
+    CHECK(write_file(path, tampered, length) == 0 && load_net(path) == NULL,
+          "nonzero padding bits are rejected");
+    memcpy(tampered, bytes, (size_t)length);
+    tampered[bits_field] = 64;
+    CHECK(write_file(path, tampered, length) == 0 && load_net(path) == NULL,
+          "version 2 files cannot claim 64-bit precision");
+    tampered[bits_field] = 17;
+    CHECK(write_file(path, tampered, length) == 0 && load_net(path) == NULL,
+          "unsupported stored precision is rejected");
+    CHECK(write_file(path, bytes, length - 1) == 0 && load_net(path) == NULL &&
+          load_net_checked(path, accept_any_shape) == NULL,
+          "truncated reduced precision files are rejected");
+    memcpy(tampered, bytes, (size_t)length);
+    tampered[length] = 0;
+    CHECK(write_file(path, tampered, length + 1) == 0 && load_net(path) == NULL &&
+          load_net_checked(path, accept_any_shape) == NULL,
+          "trailing bytes after a reduced precision payload are rejected");
+    float negative = -1.0f;
+    memcpy(tampered, bytes, (size_t)length);
+    memcpy(tampered + bits_field + 4, &negative, sizeof(negative));
+    CHECK(write_file(path, tampered, length) == 0 && load_net(path) == NULL,
+          "negative scales are rejected");
+
+    remove(path);
+    remove(exact);
+    free_net(net);
+    return EXIT_SUCCESS;
+}
+
 static int check_network(void) {
     const double tied_scores[] = {0.2, 0.4, 0.4};
     CHECK(argmax(tied_scores, 3) == 1, "ties select the first highest score");
@@ -233,6 +357,8 @@ int main(void) {
     CHECK(check_dataset(&test, 1797) == EXIT_SUCCESS,
           "replacement dataset remains valid");
     CHECK(check_network() == EXIT_SUCCESS, "network behavior is valid");
+    CHECK(check_model_precision() == EXIT_SUCCESS,
+          "reduced precision model files are valid");
     CHECK(check_rejected_inputs() == EXIT_SUCCESS,
           "malformed inputs are rejected safely");
 

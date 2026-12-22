@@ -1,6 +1,12 @@
 [
   {
     "directory": ".",
+    "file": "src/cli/inr.c",
+    "output": "build/cli/inr.o",
+    "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/inr.c", "-o", "build/cli/inr.o"]
+  },
+  {
+    "directory": ".",
     "file": "src/cli/train_digits.c",
     "output": "build/cli/train_digits.o",
     "arguments": ["cc", "-Isrc", "-O2", "-g", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-c", "src/cli/train_digits.c", "-o", "build/cli/train_digits.o"]

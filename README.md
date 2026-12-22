@@ -1,5 +1,6 @@
 # enen — learning neural networks in C
 [Follow one training example](#follow-one-training-example) ·
+[Compress an image in the terminal](#compress-an-image-in-the-terminal) ·
 [Run the browser demo](https://soto.wiktor.io/enen/)
 
 An educational implementation of a fully connected neural network in plain C.
@@ -7,10 +8,9 @@ The aim is to make the path from inputs to predictions—and from a loss back to
 weight updates—small enough to read, trace, and experiment with. The network
 math lives in [src/nn.c](src/nn.c), with no machine-learning framework behind it.
 
-Handwritten-digit recognition is the demonstration: it gives the network a
-concrete task, a reproducible dataset, and a browser interface for watching
-training and trying inference. The same C implementation powers the native
-programs and the WebAssembly demo.
+The digit classifier learns to map images to labels. The image compression
+demo learns to map pixel coordinates to brightness. Both use the same C
+implementation that powers the WebAssembly digit demo.
 
 ## See learning and inference
 
@@ -41,7 +41,7 @@ forward_pass(inputs[sample], net);
 backward_pass(targets[sample], net, learning_rate);
 ```
 
-Hidden neurons compute `a = sigmoid(b + sum(input * weight))`. At the output,
+Hidden neurons compute `a = sigmoid(b + sum(input * weight))`. For classification,
 softmax converts logits into a class distribution. For a one-hot target,
 cross-entropy is `-log(p_true)` and its logit derivative is `p - target`.
 The code stores the negative gradient, `target - p`, so the stochastic
@@ -56,8 +56,8 @@ bias   += learning_rate * destination_delta
 
 Try [the gradient check](tests/test_gradients.c) before training on digits.
 It nudges each weight and bias up and down, then compares the change in loss
-with the derivative from backpropagation. It runs on one example with two
-hidden layers and needs no dataset.
+with the derivative from backpropagation. It checks both classification and
+scalar regression with two hidden layers and needs no dataset.
 
 ```bash
 make build/test_gradients
@@ -78,11 +78,10 @@ The [mathematical walkthrough](docs/DIGITS.md) follows the same steps.
 [src/io](src/io) handles configuration, datasets, and saved models.
 [src/web](src/web) connects the C network to the browser demo.
 
-The C core accepts configurable input, hidden-layer, and output sizes. It uses
-sigmoid hidden layers and a multiclass softmax output; the browser facade is
-specifically configured for the digit demonstration. This is a compact teaching
-implementation: extensions such as convolutions, minibatches, regularization,
-and adaptive optimizers are left for further experiments.
+The C core uses sigmoid hidden layers. With two or more outputs it uses
+softmax and cross-entropy. One output selects sigmoid and squared error for
+targets in `[0, 1]`. The digit configuration files and CSV loader still require
+at least two classes.
 
 ## Build and run the demonstration
 
@@ -103,6 +102,87 @@ Evaluate a saved model without retraining:
 ```bash
 ./build/digits --load models/digits.model
 ```
+
+### Compress an image in the terminal
+
+```bash
+make -s inr-demo
+```
+
+[The demo](src/cli/inr.c) generates a 32×32 grayscale heart. Each pixel is a
+key-value pair with key `(column / 31, row / 31)` and value `brightness / 255`.
+SGD fits the network to these pairs. This is an implicit neural representation
+(INR). To decode the image, call `predict` at every coordinate. Try it in a new
+process using only the saved model and the decoder's fixed 32×32 grid.
+
+```bash
+./build/inr --load models/heart.model
+```
+
+At epochs 0, 200, 1,000 and 3,000 the program prints the reconstruction and
+the mean squared error (MSE) over all 1,024 pixels. It measures each prediction
+before rounding it to one of five terminal shades. For a prediction `p`, the
+negative gradient used by [backpropagation](src/nn.c) is
+`2 * (target - p) * p * (1 - p)`.
+
+**Count the bytes as well as the values.** The default `2 → 6 → 5 → 1` model
+has `(2 + 1) × 6 + (6 + 1) × 5 + (5 + 1) × 1 = 59` weights and biases.
+With eight-byte doubles, the [saved model](src/io/model_io.c) takes
+`59 × 8 + 28 = 500` bytes including its header. The raw 8-bit image takes
+1,024 bytes, giving about 2.05:1 compression. Both sizes exclude decoder code.
+
+Try these runs to compare edge detail and interpolation. You can also pass
+options directly to Make with `make -s inr-demo INR_FLAGS="--missing"`.
+
+```bash
+./build/inr --positional
+./build/inr --missing
+./build/inr --positional --missing
+```
+
+- `--positional` adds `sin(2πx), cos(2πx), sin(2πy), cos(2πy)` to `x, y`.
+  The `6 → 4 → 5 → 1` network keeps the same 59-parameter budget.
+- `--missing` marks 307 randomly selected pixels with `··` and trains on the
+  remaining 717. The extra held-out MSE measures only those 307 unseen keys.
+  Both networks use the same split and shuffle order on a given system.
+
+Each run prints its own model path. The decoder selects the input features
+from the saved layer sizes. The demo fixes the random seed, though results
+can vary across C libraries.
+
+The same experiment runs in the browser at `webapp/inr.html`, which the
+laboratory links to as **Image**. [inr_image.c](src/inr_image.c) holds the
+heart, the input encoding and the training step for both front ends, and
+[inr_api.c](src/web/inr_api.c) compiles it into a separate `inr.wasm`. The page
+animates training, plots the error against the epoch as it falls, records the
+four checkpoints, and shows the saved file as a hex dump. **Use random shape**
+swaps the heart for a busier built-in picture (a spiral, gear, cat, snowflake,
+sunburst and others) that 59 parameters cannot reproduce, and you can choose, paste or drop your own picture instead; the
+browser scales it to fit 32×32 or 64×64 grayscale on black, and the image never
+leaves the page. Its **View nn.c** button opens the same source viewer as the
+digits page. Emscripten's `rand` differs from glibc's, so browser weights and held-out pixels differ from the
+terminal run.
+
+The page also lets you change the network and how its file is stored:
+encoding frequencies, the two hidden layer widths, epochs, and the precision
+of the saved weights. Training always uses doubles; precision applies only when
+the file is written, and after training the page shows the network loaded back
+from that file. Presets compare networks of about 500 bytes. On the heart, 59
+parameters stored as doubles reach an MSE near 0.002, while 457 parameters
+stored as 8-bit integers (513 bytes) get below 0.0001. Storing 881
+parameters at 4 bits fits the same budget but rounds away most of what they
+learned: the error curve marks the saved file's error beside the trained
+network's, so the jump shows. The byte budget turns red when the file grows
+past the size of the image, because it is then no longer compression.
+
+### Saved model precision
+
+`save_net()` writes exact 64-bit doubles (format version 1), which is what the
+digit recognizer uses. [`save_net_bits()`](src/io/model_io.c) can write the
+same network with less precision (format version 2): 32-bit floats, or signed
+integers of 2 to 16 bits with one float scale per weight matrix and bias
+vector, packed without gaps. `load_net()` reads either version back into a
+double-precision network, and `model_file_bytes()` predicts a file's exact size.
 
 ### Browser laboratory
 
@@ -222,9 +302,10 @@ make web-check
 make browser-check
 ```
 
-- `check` verifies data loading, numerical gradients, learning, model round trips,
-  failed-save recovery, converter safety, validation isolation, and exact CSV
-  regeneration. It also runs the native browser-API accuracy gate.
+- `check` verifies data loading, numerical gradients, learning, image compression
+  and interpolation, model round trips, failed-save recovery, converter safety,
+  validation isolation, and exact CSV regeneration. It also runs the native
+  browser-API accuracy gate.
 - `web-check` rebuilds and exercises the generated Wasm, checks JavaScript
   syntax, and verifies that the browser's source and dataset copies match the
   canonical files. It requires Emscripten and Node.js.

@@ -3,7 +3,6 @@
 const TRAIN_DATA_URL = "assets/optdigits.tra";
 const TEST_DATA_URL = "assets/optdigits.tes";
 const WASM_URL = "enen.wasm?v=20261221";
-const SOURCE_URL = "assets/nn.c";
 const TRAIN_DATA_PATH = "/optdigits.tra";
 const TEST_DATA_PATH = "/optdigits.tes";
 const MODEL_PATH = "/last-validated.model";
@@ -29,9 +28,6 @@ const ui = {
   recognizeTab: document.querySelector("#recognize-tab"),
   trainPanel: document.querySelector("#train-panel"),
   recognitionPanel: document.querySelector("#recognition-panel"),
-  sourceButton: document.querySelector("#source-button"),
-  sourceDialog: document.querySelector("#source-dialog"),
-  sourceCloseButton: document.querySelector("#source-close-button"),
   runtimeStatus: document.querySelector("#runtime-status"),
   setupView: document.querySelector("#setup-view"),
   modelOptions: document.querySelector("#model-options"),
@@ -78,8 +74,6 @@ const ui = {
   predictionConfidence: document.querySelector("#prediction-confidence"),
   predictionAnnouncement: document.querySelector("#prediction-announcement"),
   probabilities: document.querySelector("#probabilities"),
-  sourceCode: document.querySelector("#source-code"),
-  sourceStatus: document.querySelector("#source-status"),
   startupFallback: document.querySelector("#startup-fallback"),
 };
 
@@ -93,8 +87,6 @@ const state = {
   animationPaused: false,
   skipAnimation: false,
   reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  sourceLoaded: false,
-  sourceLoading: false,
   storageAvailable: true,
   storedModelLoaded: false,
   activeTab: "train",
@@ -1288,34 +1280,6 @@ function drawExample() {
   recognizeDrawing(true);
 }
 
-async function loadSource() {
-  if (state.sourceLoaded || state.sourceLoading) return;
-  state.sourceLoading = true;
-  ui.sourceStatus.textContent = "Loading the canonical nn.c implementation…";
-  try {
-    const bytes = await fetchBytes(SOURCE_URL);
-    const source = new TextDecoder().decode(bytes);
-    ui.sourceCode.replaceChildren(highlightCSource(source));
-    const lines = source.endsWith("\n")
-      ? source.slice(0, -1).split("\n").length
-      : source.split("\n").length;
-    ui.sourceStatus.textContent =
-      `nn.c · ${lines.toLocaleString()} lines · shown in full`;
-    state.sourceLoaded = true;
-  } catch (error) {
-    console.error(error);
-    ui.sourceCode.textContent = "Could not load nn.c.";
-    ui.sourceStatus.textContent = error.message;
-  } finally {
-    state.sourceLoading = false;
-  }
-}
-
-function openSourceDialog() {
-  if (!ui.sourceDialog.open) ui.sourceDialog.showModal();
-  void loadSource();
-}
-
 function toggleAnimationPause() {
   if (!state.training || state.skipAnimation) return;
   state.animationPaused = !state.animationPaused;
@@ -1368,8 +1332,6 @@ function bindEvents() {
     event.preventDefault();
     switchTab("train", true);
   });
-  ui.sourceButton.addEventListener("click", openSourceDialog);
-  ui.sourceCloseButton.addEventListener("click", () => ui.sourceDialog.close());
   ui.modelOptions.addEventListener("submit", (event) => void trainModel(event));
   ui.newModelButton.addEventListener("click", createFreshModel);
   ui.architecture.addEventListener("change", updateConfigurationCopy);

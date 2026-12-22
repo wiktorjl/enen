@@ -76,6 +76,35 @@ cat > validation.csv <<'EOF'
 EOF
 
 "$binary_dir/digits" > command.log 2>&1
+expect_failure "$binary_dir/inr" --load models/digits.model
+
+check_image_demo() {
+    model=$1
+    shift
+    "$binary_dir/inr" "$@" > command.log 2>&1
+    grep -q '^1024 pixels / 59 parameters' command.log || fail 'unexpected image budget'
+    [ "$(wc -c < "$model")" -lt 1024 ] || fail 'model exceeds raw image size'
+    awk '
+        /^Epoch / { checkpoints++; if ($2 == 0) initial = $4; final = $4 }
+        END { exit !(checkpoints == 4 && final > 0 && final < initial / 5) }
+    ' command.log || fail 'image reconstruction did not improve'
+
+    # The saved parameters alone must reproduce every row of the last checkpoint.
+    awk '/^Epoch 3000 / { rows = 32; next } rows > 0 { print; rows-- }' command.log > expected.txt
+    "$binary_dir/inr" --load "$model" > decoded.txt
+    [ "$(wc -l < decoded.txt)" -eq 33 ] || fail 'expected one decoded image'
+    sed '1d' decoded.txt | cmp expected.txt - || fail 'decoded image changed after loading'
+}
+
+check_image_demo models/heart.model
+check_image_demo models/heart-positional-missing.model --positional --missing
+grep -q 'Training on 717 pixels, holding out 307' command.log || fail 'incorrect image split'
+awk '
+    /^Epoch 0 / { initial = $7 }
+    /^Epoch 3000 / { final = $7 }
+    END { exit !(final > 0 && final < initial / 5) }
+' command.log || fail 'held-out error did not improve'
+
 expect_failure "$binary_dir/gym" --load models/digits.model
 grep -q -- '--load requires --validation' command.log || fail 'missing validation guard'
 cp train.csv copied-training.csv

@@ -1,0 +1,450 @@
+/* Image compression page. Builds on styles.css. */
+
+.inr-layout .tab-panel {
+  padding: 1rem;
+}
+
+.inr-layout code {
+  font: 0.85em ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.inr-layout .options-form fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.options-form fieldset + fieldset {
+  margin-top: 0.75rem;
+}
+
+.image-source {
+  align-items: center;
+}
+
+.image-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.image-source small {
+  color: var(--muted);
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  border: 1px solid var(--line-dark);
+  padding: 0.45rem 0.75rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.file-button:hover {
+  background: #e8ebe7;
+}
+
+#image-file:focus-visible + .file-button {
+  outline: 2px solid #376f92;
+  outline-offset: 2px;
+}
+
+#image-file:disabled + .file-button {
+  color: #858b86;
+  background: #e1e4e0;
+  cursor: not-allowed;
+}
+
+.inr-layout .options-form .network-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.network-options .toggle {
+  align-self: end;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.presets span {
+  margin-right: 0.2rem;
+  color: var(--muted);
+  font: 700 0.68rem/1.2 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.presets button {
+  min-height: 1.9rem;
+  padding: 0.25rem 0.55rem;
+  font: 0.72rem/1.2 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.presets button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: #fff;
+  background: var(--green);
+}
+
+.budget {
+  margin: 0;
+  border-left: 3px solid var(--green);
+  padding: 0.4rem 0.6rem;
+  background: var(--paper-alt);
+  font: 0.72rem/1.45 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget.is-over {
+  border-left-color: var(--red);
+  color: var(--red);
+}
+
+#mse-note {
+  font-size: 0.68rem;
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--green);
+}
+
+.toggle input:disabled + span {
+  color: var(--muted);
+}
+
+.toggle span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.toggle small {
+  color: var(--muted);
+}
+
+#shape {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  white-space: nowrap;
+}
+
+.inr-layout .setup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.inr-layout .training-readout {
+  margin-bottom: 1rem;
+}
+
+.inr-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inr-metrics div {
+  border-top: 1px solid var(--line);
+}
+
+.inr-metrics div:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.inr-metrics div:nth-child(odd) {
+  border-left: 0;
+}
+
+.inr-metrics dd small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.inr-panel {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  padding-bottom: 0.75rem;
+}
+
+.pixel-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  background: #000;
+  image-rendering: pixelated;
+}
+
+.image-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0;
+}
+
+.image-trio figure,
+.checkpoints figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.image-trio .pixel-canvas {
+  cursor: crosshair;
+}
+
+.image-trio figcaption,
+.checkpoints figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font: 0.68rem/1.35 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.probe {
+  min-height: 2.6em;
+  margin: 0.5rem 0.75rem 0;
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.55rem;
+  background: var(--paper-alt);
+  font: 0.72rem/1.35 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.inr-section {
+  min-width: 0;
+  margin: 0.75rem 0.75rem 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+.inr-section h3 {
+  margin: 0 0 0.5rem;
+  font: 700 0.72rem/1.2 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Error curve. Series colors are validated categorical slots 1 and 2;
+ * text always uses the page's text colors. */
+.curve-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.curve-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.curve-scale input {
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.curve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font: 0.7rem/1.4 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.curve-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.curve-key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.curve-key.is-marker {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.curve-plot {
+  position: relative;
+}
+
+.curve {
+  display: block;
+  width: 100%;
+  height: 13rem;
+  overflow: visible;
+  font: 0.68rem ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.curve:focus-visible {
+  outline: 2px solid #376f92;
+  outline-offset: 2px;
+}
+
+.curve .grid {
+  stroke: #dfe3de;
+  stroke-width: 1;
+}
+
+.curve .tick {
+  fill: var(--muted);
+}
+
+.curve .series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.curve .end-label {
+  fill: var(--ink);
+}
+
+.curve .crosshair {
+  stroke: var(--line-dark);
+  stroke-width: 1;
+}
+
+.curve-tooltip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  min-width: 9rem;
+  border: 1px solid var(--line-dark);
+  padding: 0.35rem 0.5rem;
+  background: #fff;
+  font: 0.7rem/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.curve-tooltip div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.curve-tooltip strong {
+  color: var(--ink);
+}
+
+.curve-tooltip span {
+  color: var(--muted);
+}
+
+.section-note {
+  margin: -0.25rem 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.checkpoints {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.checkpoints figure:not(.is-recorded) .pixel-canvas {
+  opacity: 0.25;
+}
+
+.checkpoints figcaption,
+.image-trio figcaption {
+  display: grid;
+}
+
+.image-trio figcaption strong {
+  color: var(--ink);
+}
+
+.image-note {
+  margin: 0.5rem 0.75rem 0;
+}
+
+.image-trio.is-rounded #file-caption {
+  color: var(--red);
+}
+
+.checkpoints figcaption strong {
+  color: var(--ink);
+}
+
+.file-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.file-heading h3 {
+  margin: 0;
+}
+
+.file-heading button {
+  min-height: 1.9rem;
+  padding-block: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.hex-dump {
+  max-height: 13.5rem;
+  margin: 0;
+  overflow: auto;
+  border: 1px solid var(--line-dark);
+  padding: 0.55rem 0.65rem;
+  color: #d5ddd6;
+  background: var(--network);
+  font: 0.7rem/1.45 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  white-space: pre;
+}
+
+.inr-section .method-note {
+  margin: 0.5rem 0 0;
+}
+
+@media (max-width: 620px) {
+  .inr-layout .options-form .network-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkpoints {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

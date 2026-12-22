@@ -596,8 +596,7 @@ try {
     sessionId,
     `(() => ({
       open: document.querySelector("#source-dialog").open,
-      loaded: state.sourceLoaded,
-      loading: state.sourceLoading,
+      loaded: document.querySelector("#source-dialog").dataset.source === "loaded",
       focusInside: document.querySelector("#source-dialog").contains(document.activeElement),
       activeElement: document.activeElement?.id || document.activeElement?.className || "",
       status: document.querySelector("#source-status").textContent,
