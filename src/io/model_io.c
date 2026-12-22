@@ -96,12 +96,13 @@ static int finite_parameters(const Net *net) {
     return 1;
 }
 
-/* Visit every tensor in file order: all weight matrices, then all biases. */
+/* One weight matrix or bias vector. */
 typedef struct {
     double *values;
     size_t count;
 } Tensor;
 
+/* List every tensor in file order: all weight matrices, then all biases. */
 static int tensors(const Net *net, Tensor *list) {
     int count = 0;
     for (int layer = 0; layer < net->num_layers - 1; layer++) {

@@ -5,7 +5,7 @@
 #include "training.h"
 
 void shuffle_training_order(int *order, int count) {
-    /* In-place Fisher-Yates shuffle: each epoch visits every sample once. */
+    /* Fisher-Yates: swap each position with a random one at or before it. */
     for (int index = count - 1; index > 0; index--) {
         int replacement = rand() % (index + 1);
         int temporary = order[index];

@@ -92,7 +92,8 @@ const state = {
   activeTab: "train",
   currentConfig: null,
   nextSeed: TRAINING_SEED,
-  modelTrained: false,
+  // Trained, loaded, or left behind by a failed run: start the next run fresh.
+  weightsUsed: false,
   drawing: false,
   drawingTool: "draw",
   strokeTool: "draw",
@@ -739,7 +740,7 @@ async function restoreStoredModel() {
     updateConfigurationCopy();
     state.currentConfig = { ...record.config };
     state.configured = true;
-    state.modelTrained = true;
+    state.weightsUsed = true;
     state.storedModelLoaded = true;
     showMetrics(metrics);
     ui.trainingProgress.max = record.config.epochs;
@@ -814,7 +815,7 @@ async function initialize() {
     if (!restored) {
       state.currentConfig = null;
       state.configured = false;
-      state.modelTrained = false;
+      state.weightsUsed = false;
       setRecognitionEnabled(false);
       setBadge(ui.runtimeStatus, "C / Wasm ready", "ready");
       ui.trainingStatus.textContent =
@@ -886,7 +887,7 @@ function configureSelectedModel({ announce = true } = {}) {
   }
   state.currentConfig = { ...config, seed };
   state.configured = true;
-  state.modelTrained = false;
+  state.weightsUsed = false;
   setRecognitionEnabled(false);
   clearDrawing();
   resetTrainingPresentation(config);
@@ -917,7 +918,7 @@ async function trainModel(event) {
   if (!state.wasm || state.training || !state.readyForTraining) return;
   const config = selectedConfiguration();
   try {
-    if (!state.configured || state.modelTrained || !configurationMatches(config)) {
+    if (!state.configured || state.weightsUsed || !configurationMatches(config)) {
       configureSelectedModel({ announce: false });
     }
   } catch (error) {
@@ -980,7 +981,7 @@ async function trainModel(event) {
       if (!fast || position === 0) await nextPaint();
     }
 
-    state.modelTrained = true;
+    state.weightsUsed = true;
     renderTrainingSnapshot(false, !state.skipAnimation && !state.reducedMotion);
     ui.trainingProgress.value = config.epochs;
     ui.epochLabel.textContent = `${config.epochs} / ${config.epochs} epochs`;
@@ -1007,7 +1008,7 @@ async function trainModel(event) {
     ui.completionActions.hidden = false;
   } catch (error) {
     console.error(error);
-    state.modelTrained = true;
+    state.weightsUsed = true;
     setRecognitionEnabled(false);
     setBadge(ui.runtimeStatus, "Training failed", "error");
     setBadge(ui.modelStatus, "Not ready", "error");

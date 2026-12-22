@@ -7,7 +7,7 @@
 int train_classifier(double **inputs, double **targets, int num_samples,
                      Net *net, int epochs, double learning_rate);
 
-/* Both the full training loop and the browser shuffle sample indices in place. */
+/* Put an array of sample indices into a new random order, in place. */
 void shuffle_training_order(int *order, int count);
 
 #endif

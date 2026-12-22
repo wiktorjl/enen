@@ -40,12 +40,12 @@ ClassificationMetrics evaluate_classifier(double **inputs, double **targets,
             metrics.correct++;
         }
         if (confusion_matrix) {
-            /* Row = actual class, column = predicted class. */
             confusion_matrix[(size_t)actual * (size_t)num_classes +
                              (size_t)predicted]++;
         }
         double probability = net->activations[output_layer][actual];
-        /* Cross-entropy for a one-hot target is -log(P(actual class)). */
+        /* Cross-entropy for a one-hot target is -log(P(actual class)). The
+         * floor avoids log(0) if softmax underflows to zero. */
         metrics.cross_entropy -= log(probability > DBL_MIN ? probability : DBL_MIN);
     }
     if (num_samples > 0) {

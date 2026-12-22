@@ -7,8 +7,11 @@
 #include "model.h"
 #include "model_internal.h"
 
+/* Equal weights would give every hidden neuron in a layer the same gradient,
+ * so they would never learn different features. Random weights break the tie.
+ * Xavier uniform draws from [-sqrt(6/(in+out)), +sqrt(6/(in+out))], a range
+ * that keeps signals at a similar scale from layer to layer. */
 static double xavier_weight(int fan_in, int fan_out) {
-    /* Xavier uniform: draw from [-sqrt(6/(in+out)), +sqrt(6/(in+out))]. */
     double limit = sqrt(6.0 / (fan_in + fan_out));
     double unit = (double)rand() / (double)RAND_MAX;
     return limit * (2.0 * unit - 1.0);
@@ -36,36 +39,36 @@ Net *create_net(const Config *config) {
         return NULL;
     }
 
-    /* Biases start at zero. Draw each weight independently. */
+    /* Biases can start at zero because the weights already differ. */
     for (int layer = 0; layer < net->num_layers - 1; layer++) {
-        int current_size = net->layer_sizes[layer];
-        int next_size = net->layer_sizes[layer + 1];
-        size_t weight_count = (size_t)current_size * (size_t)next_size;
+        int source_count = net->layer_sizes[layer];
+        int destination_count = net->layer_sizes[layer + 1];
+        size_t weight_count = (size_t)source_count * (size_t)destination_count;
         for (size_t index = 0; index < weight_count; index++) {
             net->weights[layer][index] =
-                xavier_weight(current_size, next_size);
+                xavier_weight(source_count, destination_count);
         }
     }
     return net;
 }
 
-Net *clone_net(const Net *source) {
-    if (!source) {
+Net *clone_net(const Net *original) {
+    if (!original) {
         return NULL;
     }
-    Net *copy = allocate_net(source->layer_sizes, source->num_layers);
+    Net *copy = allocate_net(original->layer_sizes, original->num_layers);
     if (!copy) {
         return NULL;
     }
     /* The copy gets its own activations and deltas. */
-    for (int layer = 0; layer < source->num_layers - 1; layer++) {
-        int current_size = source->layer_sizes[layer];
-        int next_size = source->layer_sizes[layer + 1];
-        size_t weight_count = (size_t)current_size * (size_t)next_size;
-        memcpy(copy->weights[layer], source->weights[layer],
+    for (int layer = 0; layer < original->num_layers - 1; layer++) {
+        int source_count = original->layer_sizes[layer];
+        int destination_count = original->layer_sizes[layer + 1];
+        size_t weight_count = (size_t)source_count * (size_t)destination_count;
+        memcpy(copy->weights[layer], original->weights[layer],
                sizeof(double) * weight_count);
-        memcpy(copy->biases[layer], source->biases[layer],
-               sizeof(double) * (size_t)next_size);
+        memcpy(copy->biases[layer], original->biases[layer],
+               sizeof(double) * (size_t)destination_count);
     }
     return copy;
 }
@@ -129,22 +132,20 @@ Net *allocate_net(const int *layer_sizes, int num_layers) {
         }
     }
 
-    /*
-     * Each connection owns a dense weight matrix and a destination bias
-     * vector.
-     */
+    /* Each pair of adjacent layers has a dense weight matrix and one bias per
+     * destination neuron. */
     for (int layer = 0; layer < num_layers - 1; layer++) {
-        size_t current_size = (size_t)layer_sizes[layer];
-        size_t next_size = (size_t)layer_sizes[layer + 1];
-        if (current_size > SIZE_MAX / next_size ||
-            current_size * next_size > SIZE_MAX / sizeof(double)) {
+        size_t source_count = (size_t)layer_sizes[layer];
+        size_t destination_count = (size_t)layer_sizes[layer + 1];
+        if (source_count > SIZE_MAX / destination_count ||
+            source_count * destination_count > SIZE_MAX / sizeof(double)) {
             fprintf(stderr, "Network weight matrix is too large\n");
             free_net(net);
             return NULL;
         }
         net->weights[layer] = malloc(
-            sizeof(double) * current_size * next_size);
-        net->biases[layer] = calloc(next_size, sizeof(double));
+            sizeof(double) * source_count * destination_count);
+        net->biases[layer] = calloc(destination_count, sizeof(double));
         if (!net->weights[layer] || !net->biases[layer]) {
             perror("Failed to allocate network parameters");
             free_net(net);

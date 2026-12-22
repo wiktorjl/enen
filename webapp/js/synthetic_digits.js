@@ -15,6 +15,7 @@ class SeededRandom {
   }
 }
 
+/* Pen strokes for generated training digits and the example button. */
 function drawVectorDigit(context, digit) {
   context.beginPath();
   switch (digit) {
@@ -83,6 +84,8 @@ function drawVectorDigit(context, digit) {
   context.stroke();
 }
 
+/* Different strokes, used only to check the trained model. Testing on the
+ * training shapes could reward memorizing them. */
 function drawAlternateDigit(context, digit) {
   context.beginPath();
   switch (digit) {
@@ -180,6 +183,8 @@ function renderSyntheticDigit(canvas, label, random, useVector) {
   context.restore();
 }
 
+/* Checks alternate between the unseen strokes above and new random variations
+ * of the fonts that training also uses. */
 function renderDrawingCheckDigit(canvas, label, random, useAlternatePath) {
   if (!useAlternatePath) {
     renderSyntheticDigit(canvas, label, random, false);

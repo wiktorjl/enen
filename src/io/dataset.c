@@ -113,9 +113,6 @@ static int load_dataset_with_scale(const char *filename, int input_size,
         return -1;
     }
 
-    /* Public loaders replace an existing initialized dataset. Callers must
-     * pass a zero-initialized Dataset on first use, as documented in the
-     * header. */
     free_dataset(dataset);
     FILE *file = fopen(filename, "r");
     if (!file) {

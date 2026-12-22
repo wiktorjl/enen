@@ -1,8 +1,11 @@
 # How the UCI Digits Classifier Works
 
-This document follows the code in `src/` and describes the one task implemented
-by the repository: assigning an 8×8 grayscale image to one of ten digit classes.
-There is no binary-classification API or alternate synthetic-data workflow.
+This document follows the code in `src/` for one task: assigning an 8×8
+grayscale image to one of ten digit classes. It covers the native programs. The
+browser demo also trains on generated drawings, as described in
+[webapp/README.md](../webapp/README.md). The repository's other task, storing an
+image as a small network, is introduced in the
+[main README](../README.md#compress-an-image-in-the-terminal).
 
 ## 1. Data and task
 
@@ -71,17 +74,19 @@ typedef struct {
 } Net;
 ```
 
-A connection from input `i` to output `j` in one layer transition is stored in
-a flat row-major matrix:
+`weights[layer]` and `biases[layer]` lead from `layer` to `layer + 1`, while
+`activations[layer]` and `deltas[layer]` belong to `layer` itself. The weight from
+neuron `source` in one layer to neuron `destination` in the next is stored in a
+flat row-major matrix:
 
 ```c
-weights[layer][(size_t)i * (size_t)next_size + (size_t)j]
+weights[layer][source * destination_count + destination]
 ```
 
-The implementation calls these indices `source` and `destination`: they name
-neurons on either side of a connection, rather than always referring to the
-network's input and output layers. Matrix dimensions and indices use `size_t`
-so their multiplication does not overflow a signed `int` for large networks.
+The names `source` and `destination` refer to the neurons on either side of a
+connection, not to the network's input and output layers. Matrix dimensions and
+indices use `size_t` so their multiplication does not overflow a signed `int`
+for large networks.
 
 The parameter count is:
 
@@ -94,7 +99,8 @@ total                                      17,226
 [`create_net()`](../src/model.c) samples weights from the Xavier uniform range
 `[-sqrt(6/(fan_in+fan_out)), +sqrt(6/(fan_in+fan_out))]`. Biases start at zero.
 This keeps initial activation scales reasonable without embedding a preference
-for any digit.
+for any digit. The weights must differ: if they all started equal, every neuron
+in a hidden layer would receive the same gradient and learn the same feature.
 
 ## 3. Forward propagation
 
@@ -223,8 +229,9 @@ The test file is loaded only to detect overlap, never to score a tuning recipe.
 
 ## 7. Model persistence
 
-[model_io.c](../src/io/model_io.c) reads and writes version 1 model files in
-the following order.
+[model_io.c](../src/io/model_io.c) reads and writes two versions of the model
+file. The digit classifier saves version 1, which stores exact doubles in the
+following order.
 
 ```text
 32-bit magic value "ENEN"
@@ -234,6 +241,12 @@ the following order.
 all weight matrices as doubles
 all bias vectors as doubles
 ```
+
+Version 2 stores the same parameters with less precision. The image tools use it
+to write smaller files. After the layer sizes it adds the number of bits per
+parameter, followed by either 32-bit floats or packed integers of 2 to 16 bits
+with one scale per weight matrix and bias vector. The comment at the top of
+`model_io.c` gives the exact layout.
 
 The loader bounds-checks layer counts and sizes, checks every read, and rejects
 truncated files or trailing data. Allocation uses zero-initialized pointer

@@ -1111,7 +1111,7 @@ try {
       return {
         storedModelLoaded: state.storedModelLoaded,
         modelReady: state.modelReady,
-        modelTrained: state.modelTrained,
+        weightsUsed: state.weightsUsed,
         configured: state.configured,
         training: state.training,
         activeTab: state.activeTab,
@@ -1150,7 +1150,7 @@ try {
     })()`,
   );
   check(
-    restored.storedModelLoaded && restored.modelReady && restored.modelTrained &&
+    restored.storedModelLoaded && restored.modelReady && restored.weightsUsed &&
       restored.configured && !restored.training && restored.activeTab === "train" &&
       restored.shape.join(",") === "64,48,24,10" && restored.epochsTrained === 0 &&
       restored.currentConfig.firstHidden === 48 &&
@@ -2172,7 +2172,7 @@ try {
         recordDeleted: (await readStoredModel()) === undefined,
         storedModelLoaded: state.storedModelLoaded,
         modelReady: state.modelReady,
-        modelTrained: state.modelTrained,
+        weightsUsed: state.weightsUsed,
         configured: state.configured,
         training: state.training,
         shape: modelShape(),
@@ -2204,7 +2204,7 @@ try {
   );
   check(
     fallback.recordDeleted && !fallback.storedModelLoaded && !fallback.modelReady &&
-      !fallback.modelTrained && !fallback.configured && !fallback.training &&
+      !fallback.weightsUsed && !fallback.configured && !fallback.training &&
       fallback.shape.join(",") === "64,128,64,10" && fallback.epochsTrained === 0 &&
       fallback.architecture === "128,64" && fallback.epochs === "25" &&
       fallback.learningRate === "0.05" && fallback.locked === "true" &&

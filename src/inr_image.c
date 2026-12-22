@@ -98,6 +98,7 @@ void inr_train_epoch(Net *net, const double *target, int *order, int samples,
     shuffle_training_order(order, samples);
     for (int j = 0; j < samples; j++) {
         int i = order[j];
+        /* Forward pass: backward_pass() uses the activations this leaves in net. */
         inr_predict(net, pixel_coordinate(i % side, side), pixel_coordinate(i / side, side));
         backward_pass(&target[i], net, learning_rate);
     }

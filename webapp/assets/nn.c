@@ -8,8 +8,8 @@
  * activations. backward_pass() uses them to compute the deltas and update
  * the weights and biases.
  *
- * Each row of weights[layer] holds one source neuron's outgoing weights.
- * With next_size destinations, the weight from i to j is at i * next_size + j.
+ * Each row of weights[layer] holds one source neuron's outgoing weights, so
+ * the weight from source i to destination j is at i * destination_count + j.
  * Each destination j also has its own bias, biases[layer][j].
  */
 
@@ -67,6 +67,8 @@ void forward_pass(const double *inputs, Net *net) {
 
     int output_layer = net->num_layers - 1;
     for (int layer = 0; layer < output_layer; layer++) {
+        /* Cast sizes before multiplying: a dense matrix can contain more
+         * entries than a signed int can index. */
         size_t source_count = (size_t)net->layer_sizes[layer];
         size_t destination_count = (size_t)net->layer_sizes[layer + 1];
         const double *source_activations = net->activations[layer];
@@ -76,8 +78,6 @@ void forward_pass(const double *inputs, Net *net) {
         for (size_t destination = 0; destination < destination_count; destination++) {
             double weighted_sum = net->biases[layer][destination];
             for (size_t source = 0; source < source_count; source++) {
-                /* Cast sizes before multiplying: a dense matrix can contain
-                 * more entries than a signed int can index. */
                 size_t weight_index = source * destination_count + destination;
                 weighted_sum += source_activations[source] * weights[weight_index];
             }

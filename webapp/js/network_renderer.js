@@ -62,6 +62,12 @@ class DenseNetworkRenderer {
     return changed;
   }
 
+  /* Draw every weight as a line: blue for positive, red for negative, darker
+   * for a larger magnitude relative to its own layer. Strong weights between
+   * two active neurons get a second, heavier line.
+   *
+   * Grouping lines into four opacity levels per sign needs only a few strokes
+   * per layer instead of one for each of thousands of weights. */
   buildConnections() {
     if (!this.snapshot) return;
     const context = this.connectionCanvas.getContext("2d");
@@ -123,6 +129,8 @@ class DenseNetworkRenderer {
     }
   }
 
+  /* Neurons grow and darken with activation. progress fades from the previous
+   * snapshot to the current one. */
   draw(progress = 1) {
     if (!this.snapshot || !this.context) return;
     const { layerSizes, activations, label } = this.snapshot;

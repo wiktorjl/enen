@@ -26,7 +26,8 @@ function canvasToPixels(canvas) {
 
   // Crop the full in-memory ink bounds and place them at the center of the
   // normalization raster. Position on the drawing surface therefore cannot
-  // become a position offset in the 8x8 model input.
+  // become a position offset in the 8x8 model input. The raster is 80x80, ten
+  // pixels per model input, and the digit fits a 64x64 box inside it.
   const sourceWidth = right - left + 1;
   const sourceHeight = bottom - top + 1;
   const scale = Math.min(64 / sourceWidth, 64 / sourceHeight);
@@ -64,6 +65,8 @@ function canvasToPixels(canvas) {
           alpha += normalized[pixel];
         }
       }
+      // Each cell sums 100 alpha values. Dividing by 74 instead brightens thin
+      // strokes: a cell is fully on once ink covers about three quarters of it.
       pixels[row * 8 + column] = Math.min(1, alpha / 74);
     }
   }

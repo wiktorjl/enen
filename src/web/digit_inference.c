@@ -4,6 +4,8 @@
 #include "digit_inference.h"
 #include "evaluation.h"
 
+/* Shift the drawing by a fraction of a pixel. Bilinear interpolation blends
+ * the four input pixels around each shifted position. */
 static void translate_pixels(const double *input, double *output,
                              double offset_x, double offset_y) {
     memset(output, 0, sizeof(*output) * DIGIT_PIXELS);
@@ -38,6 +40,8 @@ static void translate_pixels(const double *input, double *output,
     }
 }
 
+/* Brighten each pixel slightly toward its brightest direct neighbor, which
+ * makes strokes look a little wider. */
 static void thicken_pixels(const double *input, double *output) {
     for (int row = 0; row < 8; row++) {
         for (int column = 0; column < 8; column++) {
@@ -74,6 +78,8 @@ static void add_prediction(const double *pixels, Net *model,
     }
 }
 
+/* This is test-time augmentation: a small shift or a thicker pen should not
+ * change the digit, so averaging over such views gives a steadier answer. */
 int predict_drawing(const double *input, Net *model, double *probabilities) {
     const double offsets[][2] = {
         {-0.38, 0.0}, {0.38, 0.0}, {0.0, -0.34}, {0.0, 0.34},

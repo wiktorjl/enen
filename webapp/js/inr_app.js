@@ -288,12 +288,12 @@
       canvas.width = side;
       canvas.height = side;
     }
-    const hidden = elements.missing.checked
+    const heldOutCount = elements.missing.checked
       ? pixels - wasm._inr_web_training_samples()
       : Math.round(0.3 * pixels);
     elements.pixelCount.textContent = format.format(pixels);
-    elements.missingTrain.textContent = format.format(pixels - hidden);
-    elements.missingHidden.textContent = format.format(hidden);
+    elements.missingTrain.textContent = format.format(pixels - heldOutCount);
+    elements.missingHidden.textContent = format.format(heldOutCount);
     const shape = shapeText();
     elements.shape.textContent = shape;
     elements.networkStatus.textContent = shape;
@@ -347,8 +347,8 @@
     elements.verify.textContent = `Loaded back from these ${format.format(modelBytes.length)} bytes, the network ${rounding} ${layout}`;
   }
 
-  /* Error curve: MSE of the trained network against epoch, as SVG. Series
-   * colors are validated categorical slots; every text uses text colors. */
+  /* Error curve: MSE of the trained network against epoch, as SVG.
+   * Lines and dots carry the series color; text keeps the page's text colors. */
   const SVG_NS = "http://www.w3.org/2000/svg";
   const SERIES = [
     { key: "all", name: "All pixels", short: "all", color: "#257de0" },
@@ -711,13 +711,13 @@
     const index = row * side + column;
     const keyX = column / (side - 1);
     const keyY = row / (side - 1);
-    const hidden = wasm._inr_web_is_held_out(index) ? " · never trained on" : "";
+    const heldOutNote = wasm._inr_web_is_held_out(index) ? " · never trained on" : "";
     const saved = wasm._inr_web_has_file()
       ? ` · saved file ${wasm._inr_web_pixel(STORED, index).toFixed(3)}`
       : "";
     elements.probe.textContent =
       `predict(${keyX.toFixed(3)}, ${keyY.toFixed(3)}): original ${wasm._inr_web_target(index).toFixed(3)}` +
-      ` · trained ${wasm._inr_web_pixel(LIVE, index).toFixed(3)}${saved}${hidden}`;
+      ` · trained ${wasm._inr_web_pixel(LIVE, index).toFixed(3)}${saved}${heldOutNote}`;
   }
 
   function download() {

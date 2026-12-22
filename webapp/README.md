@@ -26,8 +26,9 @@ From the repository root, with Emscripten available:
 make web
 ```
 
-This writes `webapp/enen.js`, `webapp/enen.wasm`, and a browser copy of the
-canonical `src/nn.c`. All three files are required by the complete interface.
+This writes `enen.js` and `enen.wasm` for the digit page, `inr.js` and
+`inr.wasm` for the image compression page, and `assets/nn.c`, a copy of the
+canonical `src/nn.c` that both pages display.
 
 ## Run
 

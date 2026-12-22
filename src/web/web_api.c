@@ -35,7 +35,9 @@ static int configured_hidden_sizes[] = {128, 64};
 static int *training_order;
 static int training_order_count;
 static int training_order_position;
-static int training_order_ready;
+/* Set from an epoch's shuffle until its last example. Saving the model or
+ * changing the training data must wait for the epoch to end. */
+static int epoch_in_progress;
 static double *activation_snapshot;
 static int activation_snapshot_count;
 static int last_training_label = -1;
@@ -48,7 +50,7 @@ static void clear_training_progress(void) {
     training_order = NULL;
     training_order_count = 0;
     training_order_position = 0;
-    training_order_ready = 0;
+    epoch_in_progress = 0;
     free(activation_snapshot);
     activation_snapshot = NULL;
     activation_snapshot_count = 0;
@@ -170,7 +172,7 @@ static double *combined_training_target(int sample_index) {
 }
 
 static int prepare_training_order(void) {
-    if (training_order_ready) {
+    if (epoch_in_progress) {
         return 0;
     }
     int total_samples = training_data.num_samples + synthetic_data.num_samples;
@@ -192,7 +194,7 @@ static int prepare_training_order(void) {
     }
     shuffle_training_order(training_order, total_samples);
     training_order_position = 0;
-    training_order_ready = 1;
+    epoch_in_progress = 1;
     return 0;
 }
 
@@ -237,7 +239,7 @@ WEB_EXPORT int web_train_batch(int max_samples, double learning_rate) {
     if (training_order_position == training_order_count) {
         completed_epochs++;
         training_order_position = 0;
-        training_order_ready = 0;
+        epoch_in_progress = 0;
     }
     return processed;
 }
@@ -258,7 +260,7 @@ WEB_EXPORT int web_epochs_trained(void) {
 }
 
 WEB_EXPORT int web_epoch_position(void) {
-    return training_order_ready ? training_order_position : 0;
+    return epoch_in_progress ? training_order_position : 0;
 }
 
 /* Held-out evaluation */
@@ -379,7 +381,7 @@ WEB_EXPORT int web_synthetic_samples(void) {
 }
 
 WEB_EXPORT int web_clear_synthetic_samples(void) {
-    if (training_order_ready) {
+    if (epoch_in_progress) {
         return -1;
     }
     free_dataset(&synthetic_data);
@@ -387,7 +389,7 @@ WEB_EXPORT int web_clear_synthetic_samples(void) {
 }
 
 WEB_EXPORT int web_add_synthetic_sample(int label) {
-    if (training_order_ready || label < 0 || label >= DIGIT_CLASSES ||
+    if (epoch_in_progress || label < 0 || label >= DIGIT_CLASSES ||
         !valid_input()) {
         return -1;
     }
@@ -460,7 +462,7 @@ static int valid_web_shape(const int *sizes, int num_layers) {
 
 WEB_EXPORT int web_save_model(const char *path) {
     if (!path || !model || !valid_web_shape(model->layer_sizes, model->num_layers) ||
-        training_order_ready || training_order_position != 0) {
+        epoch_in_progress || training_order_position != 0) {
         return -1;
     }
     return save_net(model, path);

@@ -9,7 +9,7 @@ enum {
     INR_SIDE = 32,
     INR_PIXELS = INR_SIDE * INR_SIDE,
     INR_EPOCHS = 3000,
-    /* Limits for the browser's adjustable images and networks. */
+    /* Limits for images and networks the user chooses. */
     INR_MAX_SIDE = 64,
     INR_MAX_PIXELS = INR_MAX_SIDE * INR_MAX_SIDE,
     INR_MAX_FREQUENCIES = 5,
@@ -30,7 +30,11 @@ int inr_parameter_count(const Net *net);
 int inr_accepts_shape(const int *layer_sizes, int num_layers);
 
 /* Inputs are x, y, then sin and cos of x and y at 2π, 4π, 8π, ... The
- * stored input width tells the decoder how many frequencies to compute. */
+ * stored input width tells the decoder how many frequencies to compute.
+ *
+ * Why add them? Small networks fit slow, smooth changes in x and y most
+ * easily. The waves already change quickly across the image, so combining
+ * them makes sharp edges and fine detail easier to learn. */
 int inr_input_size(int frequencies);
 
 /* Query the network at normalized coordinates x, y in [0, 1]. */

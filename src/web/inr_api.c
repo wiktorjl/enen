@@ -66,10 +66,11 @@ WEB_EXPORT void inr_web_cleanup(void) {
 }
 
 /* Create fresh weights for a grid_side x grid_side image (32 or 64), with
- * 2 + 4 * frequencies inputs, two hidden layers and one output. Every shape
- * of one size shares one held-out split. */
+ * 2 + 4 * frequencies inputs, two hidden layers and one output. hold_out
+ * hides 30% of the pixels from training, the same ones for every network
+ * shape at that image size. */
 WEB_EXPORT int inr_web_start(int grid_side, int frequencies, int hidden1, int hidden2,
-                             int missing, int epochs) {
+                             int hold_out, int epochs) {
     inr_web_cleanup();
     int shape[4] = {inr_input_size(frequencies), hidden1, hidden2, 1};
     if ((grid_side != 32 && grid_side != INR_MAX_SIDE) || frequencies < 0 ||
@@ -96,9 +97,9 @@ WEB_EXPORT int inr_web_start(int grid_side, int frequencies, int hidden1, int hi
         held_out[i] = 0;
     }
     srand(42);
-    int hidden = missing ? (int)lround(0.30 * pixels) : 0;
-    samples = pixels - hidden;
-    if (hidden) {
+    int held_out_count = hold_out ? (int)lround(0.30 * pixels) : 0;
+    samples = pixels - held_out_count;
+    if (held_out_count) {
         shuffle_training_order(order, pixels);
         for (int j = samples; j < pixels; j++) {
             held_out[order[j]] = 1;

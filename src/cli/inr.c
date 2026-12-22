@@ -11,6 +11,7 @@
 #include "report.h"
 #include "training.h"
 
+/* Negative brightness marks a held-out pixel. */
 static void render(const double *image) {
     static const char *const shades[] = {"  ", "░░", "▒▒", "▓▓", "██"};
     for (int i = 0; i < INR_PIXELS; i++) {
@@ -29,7 +30,7 @@ static int decode(Net *net, double *image) {
     return 0;
 }
 
-static int compress(Net *net, int missing, const char *path) {
+static int compress(Net *net, int held_out_count, const char *path) {
     int parameters = inr_parameter_count(net);
     print_network_shape(net);
     printf("%d pixels / %d parameters (weights + biases) = %.2f pixels per parameter\n",
@@ -51,16 +52,16 @@ static int compress(Net *net, int missing, const char *path) {
     /* Reset the seed after initialization so both shapes see the same
      * coordinates in the same order. Only the first 'samples' enter SGD. */
     srand(42);
-    int samples = INR_PIXELS - missing;
+    int samples = INR_PIXELS - held_out_count;
     double image[INR_PIXELS];
-    if (missing) {
+    if (held_out_count) {
         shuffle_training_order(order, INR_PIXELS);
         memcpy(image, target, sizeof(image));
         for (int j = samples; j < INR_PIXELS; j++) {
             image[order[j]] = -1.0;
         }
         printf("\nTraining on %d pixels, holding out %d (30%%, marked ··)\n",
-               samples, missing);
+               samples, held_out_count);
         render(image);
     }
 
@@ -75,8 +76,8 @@ static int compress(Net *net, int missing, const char *path) {
             return -1;
         }
         printf("\nEpoch %d   MSE %.6f", epoch, inr_mse(image, target, order, INR_PIXELS));
-        if (missing) {
-            printf("   held-out MSE %.6f", inr_mse(image, target, order + samples, missing));
+        if (held_out_count) {
+            printf("   held-out MSE %.6f", inr_mse(image, target, order + samples, held_out_count));
         }
         putchar('\n');
         render(image);
@@ -121,12 +122,12 @@ int main(int argc, char **argv) {
     }
 
     int *shape = inr_raw_shape;
-    int missing = 0;
+    int held_out_count = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--positional") == 0) {
             shape = inr_positional_shape;
         } else if (strcmp(argv[i], "--missing") == 0) {
-            missing = (int)lround(0.30 * INR_PIXELS);
+            held_out_count = (int)lround(0.30 * INR_PIXELS);
         } else {
             fprintf(stderr,
                     "Usage: %s [--positional] [--missing] | --load MODEL\n"
@@ -150,8 +151,8 @@ int main(int argc, char **argv) {
     }
     char path[64];
     snprintf(path, sizeof(path), "models/heart%s%s.model",
-             shape == inr_positional_shape ? "-positional" : "", missing ? "-missing" : "");
-    int status = compress(net, missing, path);
+             shape == inr_positional_shape ? "-positional" : "", held_out_count ? "-missing" : "");
+    int status = compress(net, held_out_count, path);
     free_net(net);
     return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
