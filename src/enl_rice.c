@@ -59,7 +59,11 @@ int rice_read(BitReader *reader, int prediction, int k) {
     while (zeros < ESCAPE_ZEROS && read_bits(reader, 1) == 0) {
         zeros++;
     }
-    int folded = zeros < ESCAPE_ZEROS ? zeros << k | read_bits(reader, k) : read_bits(reader, 8);
+    int in_full = zeros == ESCAPE_ZEROS;
+    int folded = in_full ? read_bits(reader, 8) : zeros << k | read_bits(reader, k);
+    if (folded > 255 || (in_full && folded >> k < ESCAPE_ZEROS)) {
+        return -1;
+    }
     return (uint8_t)(prediction + unfold(folded));
 }
 

@@ -222,7 +222,11 @@ static int read_residuals(const EnlCoding *coding, const uint8_t *payload, size_
     for (int i = 0; i < side * side; i++) {
         int rule = choose_rule(coding, pixels, side, i % side, i / side);
         int prediction = predict(pixels, side, i % side, i / side, rule / 8);
-        pixels[i] = (uint8_t)rice_read(&reader, prediction, rule % 8);
+        int pixel = rice_read(&reader, prediction, rule % 8);
+        if (pixel < 0) {
+            return -1;
+        }
+        pixels[i] = (uint8_t)pixel;
     }
     return rice_at_end(&reader) ? 0 : -1;
 }

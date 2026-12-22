@@ -4,7 +4,8 @@ This document follows `enen_gate`, which compresses an image so that every pixel
 can be restored. The [main README](../README.md#compress-without-losing-a-pixel)
 shows how to run it. Sections 1 to 3 describe the ENL1 file format completely
 enough to write another decoder. Section 4 covers how the encoder finds a small
-file, and section 5 whether the network earns its place.
+file. Section 5 compares the files with other formats, and section 6 shows whether
+the network earns its place.
 
 The [image demo](../README.md#compress-an-image-in-the-terminal) asks a network to
 remember a whole picture, and gets back something close to it. Here the network
@@ -116,7 +117,8 @@ half of the ninth byte is zero.
 
 Rice codes are packed with the most significant bit first, and zero bits fill the
 last byte. A decoder rejects a file if anything is missing, left over, or out of
-range, or if the checksum does not match.
+range, if a residual is written in full although the short form fits, or if the
+checksum does not match.
 
 Only the size and the pixel values are stored. A restored PGM always starts with
 the same short header, so comments in the original header are lost.
@@ -144,8 +146,10 @@ about 3 × 10²⁰ combinations. It has to be trained, in an unusual way:
 - **Nothing is rounded afterwards.** The search only ever uses the four-bit numbers
   that the file will hold. Rounding a network after training is much harsher, as
   [the notes](NOTES.md) on the image demo show.
-- **It starts four times**, with B outside or inside a diamond or a square in the
-  middle of the image.
+- **It starts four times from random weights.** The search stops at the first
+  network that no single change improves, and another start may lead to a better
+  one. The random numbers are always the same, so an image always gives the same
+  file.
 
 **Training can be a waste of time, and that can be proved in advance.** Pretend
 that a perfect network picks the cheaper rule at every pixel it decides. No real
@@ -165,33 +169,74 @@ the lowest bounds are trained, and the best network may belong to another one.
 
 Finally, the encoder decodes every file it considers and compares all the pixels.
 
-## 5. What do nine bytes of network buy?
+## 5. How small are the files?
 
-`enen_gate bench` prints complete file sizes in bytes:
+The comparison uses the 24 photographs of the
+[Kodak test set](https://r0k.us/graphics/kodak/) in grayscale, prepared in three
+ways: cut into 2,304 tiles of 64×64, shrunk to 64×64 with the sides cropped, and
+shrunk to 64×64 with black bars instead. These are complete file sizes in bytes,
+added up over all images:
+
+| Format | Tiles | Shrunk, cropped | Shrunk, black bars |
+|---|---:|---:|---:|
+| The pixels alone | 9,437,184 | 98,304 | 98,304 |
+| gzip | 6,822,135 | 85,985 | 60,540 |
+| PNG | 5,606,314 | 67,977 | 48,533 |
+| JPEG-LS | 5,410,741 | 66,349 | 48,190 |
+| WebP | 5,326,924 | 65,284 | 47,074 |
+| **ENL1** | **5,297,971** | **63,769** | **49,292** |
+| JPEG XL | 5,196,522 | 63,116 | 45,075 |
+
+PNG was optimized with every filter and Zopfli, and WebP and JPEG XL ran at high
+effort. Every file was decoded and compared with the original.
+
+ENL1 does well for something this simple, within two limits:
+
+- **It suits small images.** It spends 10 to 21 bytes before the payload, while PNG
+  needs 57, and the other formats gain more from a larger image. For the complete
+  768×512 photographs, PNG takes 5,449,694 bytes, JPEG-LS 5,117,811, WebP 5,087,046
+  and JPEG XL 4,891,099. Against those, ENL1 in tiles is 3% smaller than PNG and 4
+  to 8% larger than the other three.
+- **It has no short code for flat areas.** A Rice code takes at least one bit per
+  pixel, even in a black bar. That is why PNG is smaller in the last column.
+
+The saving on the tiles builds up step by step. Each row may also use everything
+above it:
+
+| Step | Bytes | Saving |
+|---|---:|---:|
+| zlib on the pixels | 6,748,249 | |
+| Prediction, with zlib on the residuals | 5,878,214 | 12.9% |
+| Rice codes, with one rule | 5,515,876 | 6.2% |
+| Two rules, chosen by a threshold or the neighbors | 5,300,026 | 3.9% |
+| Two rules, chosen by a network | 5,297,971 | 0.04% |
+
+## 6. What do nine bytes of network buy?
+
+On photographs, very little. A network wins 244 of the 2,304 tiles, but half of
+those wins save 6 bytes or less.
+
+`enen_gate bench` shows when a network pays. These are complete file sizes in bytes
+for the built-in images:
 
 | Image | Best of modes 0 to 6 | Network | Hybrid | Winner |
 |---|---:|---:|---:|---|
-| Heart, 32×32 | 257 | 458 | 379 | zlib |
-| Rings, 32×32 | 526 | 971 | 955 | zlib |
-| Horizontal boundary, 64×64 | 1,648 | 1,655 | 1,662 | One threshold |
-| Diagonal boundary, 64×64 | 1,645 | 1,701 | 1,755 | One threshold |
-| Diamond, 64×64 | 1,757 | 1,803 | 1,759 | Local + threshold |
-| Circle, 64×64 | 1,735 | 1,845 | 1,730 | Hybrid |
-| Checkerboard, 64×64 | 1,877 | 2,469 | 1,879 | Local |
-| Noise, 64×64 | 4,106 | 4,351 | 4,353 | Raw |
+| Heart, 32×32 | 257 | 431 | 381 | zlib |
+| Rings, 32×32 | 526 | 979 | 956 | zlib |
+| Horizontal boundary, 64×64 | 1,648 | 1,663 | 1,661 | One threshold |
+| Diagonal boundary, 64×64 | 1,645 | 1,701 | 1,753 | One threshold |
+| Diamond, 64×64 | 1,757 | 1,816 | 1,759 | Local + threshold |
+| Circle, 64×64 | 1,735 | 1,827 | 1,733 | Hybrid |
+| Checkerboard, 64×64 | 1,877 | 2,464 | 1,877 | Local |
+| Noise, 64×64 | 4,106 | 4,351 | 4,352 | Raw |
 
 The five patterns between the rings and the noise are made for this test. In some
 regions each pixel copies its left neighbor, in the others its upper one, with
 noise from −2 to 2 added. The best rule depends on the position, which is all the
 network sees. Even so, one threshold describes a straight boundary for less, and
 the neighbors usually notice a boundary by themselves. Only on the circle does the
-network pay for its weights, with five bytes to spare. Over seeds 1 to 16 of the
-circle, the hybrid mode takes 27,558 bytes instead of 27,753, a saving of 0.70%.
-
-Real images are less kind. On the 1,797 digits of the UCI test set, each an 8×8
-image with its intensities multiplied by 16 and capped at 255, a network won once,
-by a single byte. Nothing here shows that it helps on photographs, or how ENL1
-compares with formats such as PNG and JPEG XL.
+network pay for its weights, with two bytes to spare. Over seeds 1 to 16 of the
+circle, the hybrid mode takes 27,576 bytes instead of 27,753, a saving of 0.64%.
 
 ## Sources
 

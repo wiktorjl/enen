@@ -146,6 +146,28 @@ static int check_damaged_files(void) {
         file[invalid[i].position] = invalid[i].value;
         CHECK(is_rejected(file, length), invalid[i].message);
     }
+
+    /* Codes that no encoder writes. They give the right pixels, so the checksum
+     * cannot tell. The rules predict 0 everywhere. */
+    const struct {
+        uint8_t color;  /* of all four pixels */
+        uint8_t rule;
+        uint8_t payload[5];
+        size_t length;
+        const char *message;
+    } unusual[] = {
+        {255, 32, {0x00, 0x01, 0x54}, 3, "a small residual written in full is rejected"},
+        {128, 39, {0x20, 0x1F, 0xEF, 0xF7, 0xF8}, 5, "a residual of 256 is rejected"},
+    };
+    for (size_t i = 0; i < sizeof(unusual) / sizeof(unusual[0]); i++) {
+        uint8_t image[ENL_MIN_SIDE * ENL_MIN_SIDE];
+        memset(image, unusual[i].color, sizeof(image));
+        const EnlCoding coding = {.mode = ENL_ONE_RULE, .rules = {unusual[i].rule}};
+        CHECK(enl_write(image, ENL_MIN_SIDE, &coding, file) > 0, "a plain image can be written");
+        uint8_t *payload = file + enl_fixed_bytes(ENL_ONE_RULE);
+        memcpy(payload, unusual[i].payload, unusual[i].length);
+        CHECK(is_rejected(file, (size_t)(payload - file) + unusual[i].length), unusual[i].message);
+    }
     return EXIT_SUCCESS;
 }
 

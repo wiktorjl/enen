@@ -10,6 +10,7 @@ enum {
     TRAINED_PAIRS = 8,  /* A shortcut: the best network may belong to another pair. */
     STARTS = 4,
     SWEEPS = 4,
+    TRAINING_SEED = 42,
     GRID_SIDE = 2 * ENL_GRID_LIMIT + 1,
 };
 
@@ -166,22 +167,11 @@ static int collect_spots(const Costs *costs, const OpenChoices *open, Spot *spot
     return count;
 }
 
-/* Begin with rule B outside, or inside, a shape in the middle of the image.
- * Four units pointing along the axes add up to |x| + |y|, a diamond. Turned by
- * 45 degrees they make a square. */
-static void start_network(int8_t *network, int start) {
-    static const int8_t directions[2][4][2] = {
-        {{1, 0}, {-1, 0}, {0, 1}, {0, -1}},
-        {{1, 1}, {-1, -1}, {1, -1}, {-1, 1}},
-    };
-    int sign = start < 2 ? 1 : -1;
-    for (int unit = 0; unit < 4; unit++) {
-        network[4 * unit] = directions[start % 2][unit][0];
-        network[4 * unit + 1] = directions[start % 2][unit][1];
-        network[4 * unit + 2] = 0;
-        network[4 * unit + 3] = (int8_t)(4 * sign);
-    }
-    network[ENL_WEIGHTS - 1] = (int8_t)-sign;
+uint32_t enl_random(uint32_t *state) {
+    *state ^= *state << 13;
+    *state ^= *state >> 17;
+    *state ^= *state << 5;
+    return *state;
 }
 
 /* The loss, in the unit the file is made of: bits added by choosing rule b. */
@@ -198,11 +188,13 @@ static int added_bits(const int8_t *network, const Spot *spots, int count) {
 /* This loss moves in whole bits, so it has no gradient to follow. Instead try
  * all 16 values of one weight at a time and keep what helps. The weights are
  * the integers the file stores, so no accuracy is lost to rounding later. */
-static int improve_network(int8_t *network, const Spot *spots, int count) {
+static int improve_network(int8_t *network, const Spot *spots, int count, uint32_t *random) {
     int best = added_bits(network, spots, count);
     for (int sweep = 0; sweep < SWEEPS; sweep++) {
         int previous = best;
-        for (int weight = 0; weight < ENL_WEIGHTS; weight++) {
+        int first = (int)(enl_random(random) % ENL_WEIGHTS);
+        for (int i = 0; i < ENL_WEIGHTS; i++) {
+            int weight = (first + i) % ENL_WEIGHTS;
             int8_t kept = network[weight];
             for (int value = -8; value <= 7; value++) {
                 network[weight] = (int8_t)value;
@@ -232,12 +224,14 @@ static Pair *most_promising(Pair *pairs) {
 }
 
 /* Train networks for the most promising pairs. Stop as soon as even a perfect
- * one could not make a file smaller than 'limit'. */
+ * one could not make a file smaller than 'limit', or beat the best so far. */
 static void try_networks(const Costs *costs, Pair *pairs, int limit, Candidate *best) {
     EnlMode mode = best->coding.mode;
+    uint32_t random = TRAINING_SEED;
     for (int trained = 0; trained < TRAINED_PAIRS; trained++) {
         Pair *pair = most_promising(pairs);
-        if (file_bytes(mode, pair->lowest_bits) >= limit) {
+        if (file_bytes(mode, pair->lowest_bits) >= limit ||
+            pair->lowest_bits >= best->payload_bits) {
             return;
         }
         OpenChoices open;
@@ -247,10 +241,12 @@ static void try_networks(const Costs *costs, Pair *pairs, int limit, Candidate *
         for (int start = 0; start < STARTS; start++) {
             Candidate trial = {
                 .coding = {.mode = mode, .rules = {(uint8_t)open.a, (uint8_t)open.b}}};
-            start_network(trial.coding.network, start);
-            trial.payload_bits = open.bits + improve_network(trial.coding.network, spots, count);
-            if (file_bytes(mode, trial.payload_bits) < limit) {
-                limit = file_bytes(mode, trial.payload_bits);
+            int8_t *network = trial.coding.network;
+            for (int weight = 0; weight < ENL_WEIGHTS; weight++) {
+                network[weight] = (int8_t)((int)(enl_random(&random) % 16) - 8);
+            }
+            trial.payload_bits = open.bits + improve_network(network, spots, count, &random);
+            if (trial.payload_bits < best->payload_bits) {
                 *best = trial;
             }
         }
@@ -330,7 +326,7 @@ int enl_search(const uint8_t *pixels, int side, int always_train, EnlResult *res
             result->bound[mode] = file_bytes((EnlMode)mode, most_promising(pairs)->lowest_bits);
             try_networks(costs, pairs, always_train ? INT_MAX : result->length, &best[mode]);
             if (best[mode].payload_bits == INT_MAX) {
-                continue;  /* No network can win, or the ones tried did not. */
+                continue;  /* Not even a perfect network could win. */
             }
         }
         status = write_candidate(pixels, side, &best[mode].coding, result);

@@ -18,15 +18,6 @@ typedef enum {
 static const char *const IMAGE_NAMES[IMAGES] = {
     "heart", "rings", "horizontal", "diagonal", "diamond", "circle", "checkerboard", "noise"};
 
-/* Xorshift. Unlike rand(), it gives every C library the same images. The
- * state must not be zero. */
-static uint32_t next_random(uint32_t *state) {
-    *state ^= *state << 13;
-    *state ^= *state >> 17;
-    *state ^= *state << 5;
-    return *state;
-}
-
 /* The regions where a pattern copies the left pixel instead of the upper one. */
 static int copies_left(Image image, int x, int y) {
     /* Distances from the center, in half pixels. */
@@ -53,7 +44,7 @@ static void draw_random(Image image, uint32_t seed, uint8_t *pixels) {
     for (int i = 0; i < ENL_MAX_PIXELS; i++) {
         int x = i % ENL_MAX_SIDE;
         int y = i / ENL_MAX_SIDE;
-        uint32_t random = next_random(&seed);
+        uint32_t random = enl_random(&seed);
         if (image == NOISE || x == 0 || y == 0) {
             pixels[i] = (uint8_t)random;
         } else {
@@ -185,17 +176,17 @@ static int test_residual_code(void) {
 static int test_image(EnlMode mode, int side, uint32_t *random) {
     uint8_t pixels[ENL_MAX_PIXELS];
     for (int i = 0; i < side * side; i++) {
-        uint32_t value = next_random(random);
+        uint32_t value = enl_random(random);
         pixels[i] = (uint8_t)(i == 0 || value % 8 == 0 ? value >> 8
                                                        : pixels[i - 1] + (value >> 8) % 5 - 2);
     }
     EnlCoding coding = {.mode = mode,
-                        .rules = {(uint8_t)(next_random(random) % ENL_RULES),
-                                  (uint8_t)(next_random(random) % ENL_RULES)},
-                        .feature = (uint8_t)(next_random(random) % ENL_FEATURES),
-                        .threshold = (uint8_t)(next_random(random) % ENL_MAX_SIDE)};
+                        .rules = {(uint8_t)(enl_random(random) % ENL_RULES),
+                                  (uint8_t)(enl_random(random) % ENL_RULES)},
+                        .feature = (uint8_t)(enl_random(random) % ENL_FEATURES),
+                        .threshold = (uint8_t)(enl_random(random) % ENL_MAX_SIDE)};
     for (int i = 0; i < ENL_WEIGHTS; i++) {
-        coding.network[i] = (int8_t)((int)(next_random(random) % 16) - 8);
+        coding.network[i] = (int8_t)((int)(enl_random(random) % 16) - 8);
     }
 
     uint8_t stream[ENL_MAX_BYTES];

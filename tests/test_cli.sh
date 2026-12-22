@@ -180,8 +180,8 @@ expect_failure "$gate" compress plain.pgm
 
 # The one benchmark image where a network pays for its own nine bytes.
 "$gate" bench 42 circle > command.log 2>&1 || fail 'benchmark failed'
-awk '$1 == "circle" && $2 == 1735 && $4 < $2 && $5 == "Hybrid" { found = 1 } END { exit !found }' \
-    command.log || fail 'the hybrid mode no longer wins on the circle'
+awk '$1 == "circle" && $2 == 1735 && $3 == 1827 && $4 == 1733 && $5 == "Hybrid" { found = 1 }
+    END { exit !found }' command.log || fail 'the circle no longer gives the documented sizes'
 "$gate" draw circle circle.pgm 42 > command.log 2>&1 || fail 'drawing an image failed'
 "$gate" compress circle.pgm circle.enl > command.log 2>&1 || fail 'drawn image rejected'
 grep -q 'mode 8 (Hybrid)' command.log || fail 'the drawn circle differs from the benchmark'

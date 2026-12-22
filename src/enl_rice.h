@@ -25,8 +25,8 @@ int rice_length(int pixel, int prediction, int k);
 
 void rice_write(BitWriter *writer, int pixel, int prediction, int k);
 
-/* Returns the pixel. Past the end every bit reads as zero, so a caller must
- * finish with rice_at_end(). */
+/* Returns the pixel, or -1 for a code that rice_write() never produces. Past
+ * the end every bit reads as zero, so a caller must finish with rice_at_end(). */
 int rice_read(BitReader *reader, int prediction, int k);
 
 /* True if reading stopped in the last byte with only zero bits left in it. */

@@ -223,14 +223,16 @@ Mode                    Bytes
 4  One threshold         1812
 5  Local                 1735
 6  Local + threshold     1742
-7  Network               1845   (at best 1614)
-8  Hybrid                1730   (at best 1682)
-Saved probed.enl: 1730 bytes, mode 8 (Hybrid)
-Compression ratio: 4096 raw bytes / 1730 file bytes = 2.37:1
+7  Network               1827   (at best 1614)
+8  Hybrid                1733   (at best 1682)
+Saved probed.enl: 1733 bytes, mode 8 (Hybrid)
+Compression ratio: 4096 raw bytes / 1733 file bytes = 2.36:1
 ```
 
-The circle is the only built-in image where a network wins, and it was made to
-suit one. `./build/enen_gate bench` compares all eight. [How the lossless codec
+On 64×64 tiles of photographs, the files are 22% smaller than with gzip and 5.5%
+smaller than with PNG. The network has almost no part in that. The circle is the
+only built-in image where it wins, and that image was made to suit it.
+`./build/enen_gate bench` compares all eight. [How the lossless codec
 works](docs/LOSSLESS.md) covers the file format, the search, and the results.
 
 ### Compress an image in the browser

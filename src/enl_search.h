@@ -17,4 +17,8 @@ typedef struct {
  * the file. Returns -1 if memory runs out. */
 int enl_search(const uint8_t *pixels, int side, int always_train, EnlResult *result);
 
+/* Xorshift. Unlike rand(), it gives the same numbers with every C library. The
+ * state must not be zero. */
+uint32_t enl_random(uint32_t *state);
+
 #endif
