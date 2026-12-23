@@ -1,6 +1,7 @@
 # enen — learning neural networks in C
 [Follow one training example](#follow-one-training-example) ·
 [Compress an image in the terminal](#compress-an-image-in-the-terminal) ·
+[Compress without losing a pixel](#compress-without-losing-a-pixel) ·
 [Compress an image in the browser](#compress-an-image-in-the-browser) ·
 [Run the browser demo](https://soto.wiktor.io/enen/)
 
@@ -11,7 +12,9 @@ math lives in [src/nn.c](src/nn.c), with no machine-learning framework behind it
 
 The digit classifier learns to map images to labels. The image compression
 demo learns to map pixel coordinates to brightness. Both use the same C
-implementation that powers the WebAssembly digit demo.
+implementation that powers the WebAssembly digit demo. A
+[lossless image codec](#compress-without-losing-a-pixel) tests how much a tiny
+network can add to conventional prediction.
 
 ## See learning and inference
 
@@ -100,7 +103,8 @@ at least two classes.
 ## Build and run the demonstration
 
 Native requirements: a C11 compiler on a POSIX system such as Linux or macOS,
-GNU Make, and the standard math library.
+GNU Make, the standard math library, and zlib 1.2.9 or newer with its headers
+(`zlib1g-dev` on Debian and Ubuntu). Only the lossless codec uses zlib.
 
 ```bash
 make all
@@ -183,6 +187,57 @@ make build/inr
 The model does not store the image size, so pass `--size` to `decompress`. Any
 size from 2 to 1024 works; a larger one samples the network between the
 original pixels and adds no real detail.
+
+### Compress without losing a pixel
+
+`enen_gate` compresses an image to a file that restores it exactly:
+
+```bash
+make build/enen_gate
+./build/enen_gate draw circle circle.pgm
+./build/enen_gate compress circle.pgm circle.enl
+./build/enen_gate decompress circle.enl circle-restored.pgm
+cmp circle.pgm circle-restored.pgm
+```
+
+`draw` saves one of eight built-in test images. Your own images must be square
+8-bit grayscale PGM files up to 64×64, which [the command
+above](#compress-your-own-image) makes from a photo. Existing files are never
+replaced. To run the program from any directory, install it with
+`sudo install build/enen_gate /usr/local/bin/`.
+
+Each pixel is predicted from its left and upper neighbors, and the file stores
+the difference. The program tries nine ways to do that, from plain zlib to rules
+that change from pixel to pixel, and keeps the smallest file. In two of them, a
+network with 17 four-bit weights chooses between two prediction rules by looking
+at the position of the pixel. Its nine bytes are stored only if they save more
+than that. `probe` compresses an image and shows how each way did:
+
+```text
+$ ./build/enen_gate probe circle.pgm probed.enl
+Mode                    Bytes
+0  Raw                   4106
+1  zlib                  3521
+2  zlib on residuals     2141
+3  One rule              1902
+4  One threshold         1812
+5  Local                 1735
+6  Local + threshold     1742
+7  Network               1827   (at best 1614)
+8  Hybrid                1733   (at best 1682)
+Saved probed.enl: 1733 bytes, mode 8 (Hybrid)
+Compression ratio: 4096 raw bytes / 1733 file bytes = 2.36:1
+```
+
+On 64×64 tiles of photographs, the files are 22% smaller than with gzip and 5.5%
+smaller than with PNG. The network has almost no part in that. The circle is the
+only built-in image where it wins, and that image was made to suit it.
+`./build/enen_gate bench` compares all eight.
+
+[Lossless compression, step by step](docs/COMPRESSION.md) explains the method from
+a single pixel to the finished file. [How the lossless codec
+works](docs/LOSSLESS.md) is the reference for the file format, the search, and the
+results.
 
 ### Compress an image in the browser
 
@@ -342,9 +397,9 @@ make browser-check
 ```
 
 - `check` verifies data loading, numerical gradients, learning, image compression
-  and interpolation, model round trips, failed-save recovery, converter safety,
-  validation isolation, and exact CSV regeneration. It also runs the native
-  browser-API accuracy gate.
+  and interpolation, lossless round trips, detection of damaged files, model round
+  trips, failed-save recovery, converter safety, validation isolation, and exact
+  CSV regeneration. It also runs the native browser-API accuracy gate.
 - `web-check` rebuilds and exercises the generated Wasm, checks JavaScript
   syntax, and verifies that the browser's source and dataset copies match the
   canonical files. It requires Emscripten and Node.js.
