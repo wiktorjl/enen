@@ -234,8 +234,8 @@ smaller than with PNG. The network has almost no part in that. The circle is the
 only built-in image where it wins, and that image was made to suit it.
 `./build/enen_gate bench` compares all eight.
 
-[Lossless compression, step by step](docs/COMPRESSION.md) explains the method from
-a single pixel to the finished file. [How the lossless codec
+[Lossless compression, step by step](docs/LOSSLESS_TUTORIAL.md) explains the
+method from a single pixel to the finished file. [How the lossless codec
 works](docs/LOSSLESS.md) is the reference for the file format, the search, and the
 results.
 

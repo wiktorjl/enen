@@ -2,8 +2,8 @@
 
 This document follows `enen_gate`, which compresses an image so that every pixel
 can be restored. The [main README](../README.md#compress-without-losing-a-pixel)
-shows how to run it, and [Lossless Compression, Step by Step](COMPRESSION.md) is a
-gentler introduction. Sections 1 to 3 describe the ENL1 file format completely
+shows how to run it, and [Lossless Compression, Step by Step](LOSSLESS_TUTORIAL.md)
+is a gentler introduction. Sections 1 to 3 describe the ENL1 file format completely
 enough to write another decoder. Section 4 covers how the encoder finds a small
 file. Section 5 compares the files with other formats, section 6 shows whether the
 network earns its place, and section 7 lists what to try next.
