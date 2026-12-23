@@ -119,17 +119,14 @@ static Image find_image(const char *name) {
 
 int enl_benchmark(const char *seed_text, const char *name) {
     uint32_t seed = parse_seed(seed_text);
-    if (seed == 0) {
+    Image only = name ? find_image(name) : IMAGES;
+    if (seed == 0 || (name && only == IMAGES)) {
         return EXIT_FAILURE;
-    }
-    if (name) {
-        Image image = find_image(name);
-        return image != IMAGES && benchmark_image(image, seed) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     printf("Complete file sizes in bytes, seed %lu\n", (unsigned long)seed);
     printf("%-14s%12s%9s%8s   %s\n", "Image", "Conventional", "Network", "Hybrid", "Winner");
     for (int image = 0; image < IMAGES; image++) {
-        if (benchmark_image((Image)image, seed) != 0) {
+        if ((!name || image == (int)only) && benchmark_image((Image)image, seed) != 0) {
             return EXIT_FAILURE;
         }
     }
@@ -180,11 +177,13 @@ static int test_image(EnlMode mode, int side, uint32_t *random) {
         pixels[i] = (uint8_t)(i == 0 || value % 8 == 0 ? value >> 8
                                                        : pixels[i - 1] + (value >> 8) % 5 - 2);
     }
-    EnlCoding coding = {.mode = mode,
-                        .rules = {(uint8_t)(enl_random(random) % ENL_RULES),
-                                  (uint8_t)(enl_random(random) % ENL_RULES)},
-                        .feature = (uint8_t)(enl_random(random) % ENL_FEATURES),
-                        .threshold = (uint8_t)(enl_random(random) % ENL_MAX_SIDE)};
+    /* One draw per statement. In an initializer list, each compiler may choose
+     * its own order, and would then test other codings. */
+    EnlCoding coding = {.mode = mode};
+    coding.rules[0] = (uint8_t)(enl_random(random) % ENL_RULES);
+    coding.rules[1] = (uint8_t)(enl_random(random) % ENL_RULES);
+    coding.feature = (uint8_t)(enl_random(random) % ENL_FEATURES);
+    coding.threshold = (uint8_t)(enl_random(random) % ENL_MAX_SIDE);
     for (int i = 0; i < ENL_WEIGHTS; i++) {
         coding.network[i] = (int8_t)((int)(enl_random(random) % 16) - 8);
     }
@@ -222,6 +221,6 @@ int enl_self_test(void) {
         }
     }
     printf("All %d residual codes and %d images were restored exactly.\n", 8 * 256 * 256, images);
-    printf("Every truncated file and wrong checksum was rejected.\n");
+    printf("Each file was rejected with its last byte missing, and with a wrong checksum.\n");
     return EXIT_SUCCESS;
 }

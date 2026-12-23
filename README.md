@@ -196,8 +196,8 @@ original pixels and adds no real detail.
 make build/enen_gate
 ./build/enen_gate draw circle circle.pgm
 ./build/enen_gate compress circle.pgm circle.enl
-./build/enen_gate decompress circle.enl restored.pgm
-cmp circle.pgm restored.pgm
+./build/enen_gate decompress circle.enl circle-restored.pgm
+cmp circle.pgm circle-restored.pgm
 ```
 
 `draw` saves one of eight built-in test images. Your own images must be square
@@ -232,8 +232,12 @@ Compression ratio: 4096 raw bytes / 1733 file bytes = 2.36:1
 On 64×64 tiles of photographs, the files are 22% smaller than with gzip and 5.5%
 smaller than with PNG. The network has almost no part in that. The circle is the
 only built-in image where it wins, and that image was made to suit it.
-`./build/enen_gate bench` compares all eight. [How the lossless codec
-works](docs/LOSSLESS.md) covers the file format, the search, and the results.
+`./build/enen_gate bench` compares all eight.
+
+[Lossless compression, step by step](docs/COMPRESSION.md) explains the method from
+a single pixel to the finished file. [How the lossless codec
+works](docs/LOSSLESS.md) is the reference for the file format, the search, and the
+results.
 
 ### Compress an image in the browser
 

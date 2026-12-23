@@ -16,9 +16,9 @@ typedef struct {
     int maximum;  /* the sample value that means white */
 } PgmFile;
 
-/* Header fields are separated by whitespace, and '#' starts a comment. The
- * single character after the number is consumed, as P5 requires. */
-static int read_number(FILE *stream, int *value) {
+/* Skip whitespace and comments, which run from '#' to the end of the line.
+ * Returns the first character after them. */
+static int skip_blanks(FILE *stream) {
     int c = getc(stream);
     while (isspace(c) || c == '#') {
         if (c == '#') {
@@ -28,6 +28,12 @@ static int read_number(FILE *stream, int *value) {
         }
         c = getc(stream);
     }
+    return c;
+}
+
+/* The single character after the number is consumed, as P5 requires. */
+static int read_number(FILE *stream, int *value) {
+    int c = skip_blanks(stream);
     if (!isdigit(c)) {
         return -1;
     }
@@ -104,12 +110,9 @@ int load_pgm(const char *path, double *pixels, int max_pixels, int *width, int *
     return value < 0 ? -1 : 0;
 }
 
-/* Only whitespace may follow a text image, and nothing a binary one. */
+/* Whitespace and comments may follow a text image, and nothing a binary one. */
 static int has_more_data(PgmFile *file) {
-    int c = getc(file->stream);
-    while (file->kind == '2' && isspace(c)) {
-        c = getc(file->stream);
-    }
+    int c = file->kind == '2' ? skip_blanks(file->stream) : getc(file->stream);
     return c != EOF;
 }
 

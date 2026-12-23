@@ -2,7 +2,8 @@
 
 This document follows `enen_gate`, which compresses an image so that every pixel
 can be restored. The [main README](../README.md#compress-without-losing-a-pixel)
-shows how to run it. Sections 1 to 3 describe the ENL1 file format completely
+shows how to run it, and [Lossless Compression, Step by Step](COMPRESSION.md) is a
+gentler introduction. Sections 1 to 3 describe the ENL1 file format completely
 enough to write another decoder. Section 4 covers how the encoder finds a small
 file. Section 5 compares the files with other formats, section 6 shows whether the
 network earns its place, and section 7 lists what to try next.
@@ -121,7 +122,7 @@ range, if a residual is written in full although the short form fits, or if the
 checksum does not match.
 
 Only the size and the pixel values are stored. A restored PGM always starts with
-the same short header, so comments in the original header are lost.
+the same short header, so comments in the original file are lost.
 
 ## 4. Find a small file
 
@@ -149,7 +150,9 @@ about 3 × 10²⁰ combinations. It has to be trained, in an unusual way:
 - **It starts four times from random weights.** The search stops at the first
   network that no single change improves, and another start may lead to a better
   one. The random numbers are always the same, so an image always gives the same
-  file.
+  file with the same version of zlib. Another version may compress differently,
+  which changes the files of modes 1 and 2 and can change which mode wins. Any
+  version can read them all.
 
 **Training can be a waste of time, and that can be proved in advance.** Pretend
 that a perfect network picks the cheaper rule at every pixel it decides. No real

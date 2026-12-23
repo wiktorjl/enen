@@ -14,7 +14,8 @@ typedef struct {
 /* Try every mode and keep the smallest file, preferring simpler modes in a
  * tie. Training is skipped where even a perfect network would lose, unless
  * always_train is set. That changes the time and the sizes reported, never
- * the file. Returns -1 if memory runs out. */
+ * the file. Returns -1 if memory runs out, zlib fails, or a file does not
+ * restore the image, which would be a bug in the codec. */
 int enl_search(const uint8_t *pixels, int side, int always_train, EnlResult *result);
 
 /* Xorshift. Unlike rand(), it gives the same numbers with every C library. The

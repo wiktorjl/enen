@@ -155,6 +155,14 @@ cmp small.enl probed.enl || fail 'probe and compress wrote different files'
 [ "$(tail -c 16 text.pgm | od -An -tu1 | tr -s ' \n' ' ')" = \
     ' 0 17 34 51 68 85 102 119 136 153 170 187 204 221 238 255 ' ] || fail 'text PGM changed'
 
+printf 'P2\n2 2\n255\n1 2 3 4\n# the end\n' > remark.pgm
+"$gate" compress remark.pgm remark.enl > command.log 2>&1 || fail 'a comment after the pixels was rejected'
+printf 'P2\n2 2\n255\n1 2 3 4\n# the end\n5\n' > remark-more.pgm
+expect_failure "$gate" compress remark-more.pgm bad.enl
+grep -q 'more data follows' command.log || fail 'data after a comment was not explained'
+[ "$(ls -l small.enl | cut -c 1-10)" = "$(ls -l plain.pgm | cut -c 1-10)" ] ||
+    fail 'a compressed file has unusual permissions'
+
 expect_failure "$gate" compress in.pgm small.enl
 cmp small.enl probed.enl || fail 'an existing compressed file was replaced'
 expect_failure "$gate" decompress text.enl restored.pgm
@@ -177,9 +185,21 @@ expect_failure "$gate" compress plain.pgm
 (trap '' XFSZ; ulimit -f 0; "$gate" compress plain.pgm bad.enl) > /dev/null 2>&1 &&
     fail 'a failed write was not reported'
 [ ! -e bad.enl ] && [ ! -e bad.pgm ] || fail 'a rejected lossless command wrote a file'
+for leftover in *.enl.tmp.* *.pgm.tmp.*; do
+    [ ! -e "$leftover" ] || fail 'a failed write left a temporary file'
+done
+
+# This time the signal kills the program halfway. The name must stay free. With
+# "|| exit", the inner shell reports the signal, where the message is discarded.
+(ulimit -c 0; ulimit -f 0; "$gate" compress plain.pgm killed.enl || exit 1) > /dev/null 2>&1 &&
+    fail 'an interrupted write was not reported'
+[ ! -e killed.enl ] || fail 'an interrupted write left an incomplete file'
+"$gate" compress plain.pgm killed.enl > command.log 2>&1 || fail 'an interrupted write blocks the next'
+cmp small.enl killed.enl || fail 'the file differs after an interrupted write'
 
 # The one benchmark image where a network pays for its own nine bytes.
 "$gate" bench 42 circle > command.log 2>&1 || fail 'benchmark failed'
+grep -q 'Conventional.*Network.*Hybrid' command.log || fail 'the benchmark columns have no titles'
 awk '$1 == "circle" && $2 == 1735 && $3 == 1827 && $4 == 1733 && $5 == "Hybrid" { found = 1 }
     END { exit !found }' command.log || fail 'the circle no longer gives the documented sizes'
 "$gate" draw circle circle.pgm 42 > command.log 2>&1 || fail 'drawing an image failed'
